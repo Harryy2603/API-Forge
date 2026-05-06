@@ -1,0 +1,19 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Dependency directories
+node_modules/
+
+# TypeScript compiled output
+dist/
+build/
+
+# Environment variables (CRITICAL SECURITY)
+.env
+.env.local
+
+# Optional: OS generated files
+.DS_Store
+Thumbs.db
