@@ -1,9 +1,21 @@
 import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { apiClient } from "../api/axios";
+import { useAuthStore } from "../store/authStore";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Zap, Loader2, Eye, EyeOff, ArrowRight,
-  Globe, Lock, Mail, User, Shield,
-  CheckCircle2, Sparkles
+  Zap,
+  Loader2,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  Globe,
+  Lock,
+  Mail,
+  User,
+  Shield,
+  CheckCircle2,
+  Sparkles,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -83,7 +95,8 @@ function AnimatedLeftBG() {
           const wave = Math.sin(col * 0.8 + row * 0.6 + t * 1.2);
           if (wave > 0.6) {
             const x = col * cellW + Math.sin(row * 0.3 + t + col * 0.2) * 6;
-            const y = row * cellH + Math.sin(col * 0.3 + t * 0.7 + row * 0.2) * 6;
+            const y =
+              row * cellH + Math.sin(col * 0.3 + t * 0.7 + row * 0.2) * 6;
             const alpha = (wave - 0.6) * 2.5;
             const radius = 1.5 + (wave - 0.6) * 6;
             const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
@@ -120,7 +133,14 @@ function AnimatedLeftBG() {
 
 // ─── Floating Label Input ─────────────────────────────────────────────────────
 function FloatingInput({
-  id, type = "text", label, icon: Icon, value, onChange, autoComplete, showToggle
+  id,
+  type = "text",
+  label,
+  icon: Icon,
+  value,
+  onChange,
+  autoComplete,
+  showToggle,
 }: FloatingInputProps) {
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -180,7 +200,11 @@ function FloatingInput({
             htmlFor={id}
             animate={
               isActive
-                ? { y: -10, scale: 0.78, color: focused ? "#60a5fa" : "#71717a" }
+                ? {
+                    y: -10,
+                    scale: 0.78,
+                    color: focused ? "#60a5fa" : "#71717a",
+                  }
                 : { y: 0, scale: 1, color: "#52525b" }
             }
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
@@ -210,8 +234,12 @@ function FloatingInput({
 function PasswordStrength({ password }: { password: string }) {
   const strength = Math.min(
     4,
-    [password.length >= 8, /[A-Z]/.test(password), /[0-9]/.test(password), /[^A-Za-z0-9]/.test(password)]
-      .filter(Boolean).length
+    [
+      password.length >= 8,
+      /[A-Z]/.test(password),
+      /[0-9]/.test(password),
+      /[^A-Za-z0-9]/.test(password),
+    ].filter(Boolean).length,
   );
   const labels = ["", "Weak", "Fair", "Good", "Strong"];
   const colors = ["", "#ef4444", "#f59e0b", "#3b82f6", "#10b981"];
@@ -231,13 +259,17 @@ function PasswordStrength({ password }: { password: string }) {
             key={level}
             className="h-0.5 flex-1 rounded-full"
             animate={{
-              backgroundColor: level <= strength ? colors[strength] : "rgba(255,255,255,0.08)",
+              backgroundColor:
+                level <= strength ? colors[strength] : "rgba(255,255,255,0.08)",
             }}
             transition={{ duration: 0.3, delay: level * 0.04 }}
           />
         ))}
       </div>
-      <p className="text-xs font-medium" style={{ color: colors[strength], fontFamily: "'DM Mono', monospace" }}>
+      <p
+        className="text-xs font-medium"
+        style={{ color: colors[strength], fontFamily: "'DM Mono', monospace" }}
+      >
         {labels[strength]}
       </p>
     </motion.div>
@@ -245,7 +277,13 @@ function PasswordStrength({ password }: { password: string }) {
 }
 
 // ─── Social Button ────────────────────────────────────────────────────────────
-function SocialButton({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
+function SocialButton({
+  icon: Icon,
+  label,
+}: {
+  icon: React.ElementType;
+  label: string;
+}) {
   return (
     <motion.button
       whileHover={{ scale: 1.02, borderColor: "rgba(255,255,255,0.2)" }}
@@ -264,19 +302,22 @@ function LeftPanel() {
   return (
     <div className="relative hidden lg:flex lg:w-1/2 flex-col items-start justify-between p-12 overflow-hidden">
       {/* Deep space base */}
-      <div className="absolute inset-0"
+      <div
+        className="absolute inset-0"
         style={{
-          background: "linear-gradient(135deg, #030712 0%, #0a0520 40%, #050b1a 100%)"
+          background:
+            "linear-gradient(135deg, #030712 0%, #0a0520 40%, #050b1a 100%)",
         }}
       />
 
       {/* Radial bloom */}
-      <div className="absolute inset-0 pointer-events-none"
+      <div
+        className="absolute inset-0 pointer-events-none"
         style={{
           background: `
             radial-gradient(ellipse 70% 60% at 30% 40%, rgba(109,40,217,0.18) 0%, transparent 65%),
             radial-gradient(ellipse 50% 40% at 70% 70%, rgba(37,99,235,0.12) 0%, transparent 60%)
-          `
+          `,
         }}
       />
 
@@ -284,9 +325,11 @@ function LeftPanel() {
       <AnimatedLeftBG />
 
       {/* Vertical divider */}
-      <div className="absolute right-0 top-0 bottom-0 w-px"
+      <div
+        className="absolute right-0 top-0 bottom-0 w-px"
         style={{
-          background: "linear-gradient(to bottom, transparent, rgba(139,92,246,0.2) 30%, rgba(96,165,250,0.15) 70%, transparent)"
+          background:
+            "linear-gradient(to bottom, transparent, rgba(139,92,246,0.2) 30%, rgba(96,165,250,0.15) 70%, transparent)",
         }}
       />
 
@@ -305,7 +348,10 @@ function LeftPanel() {
             </div>
             <div className="absolute inset-0 rounded-xl bg-violet-500/40 blur-lg -z-10" />
           </div>
-          <span className="text-white text-xl font-black tracking-tight" style={{ fontFamily: "'Syne', sans-serif" }}>
+          <span
+            className="text-white text-xl font-black tracking-tight"
+            style={{ fontFamily: "'Syne', sans-serif" }}
+          >
             API Forge
           </span>
         </motion.div>
@@ -318,15 +364,26 @@ function LeftPanel() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.2 }}
         >
-          <p className="text-zinc-500 text-xs font-semibold tracking-widest uppercase mb-6"
-            style={{ fontFamily: "'DM Mono', monospace" }}>
+          <p
+            className="text-zinc-500 text-xs font-semibold tracking-widest uppercase mb-6"
+            style={{ fontFamily: "'DM Mono', monospace" }}
+          >
             Why developers choose Forge
           </p>
           {[
-            { icon: Sparkles, text: "Generate complete APIs from plain English" },
-            { icon: Shield, text: "Auth, validation & schemas auto-configured" },
+            {
+              icon: Sparkles,
+              text: "Generate complete APIs from plain English",
+            },
+            {
+              icon: Shield,
+              text: "Auth, validation & schemas auto-configured",
+            },
             { icon: Zap, text: "Live mock server in under 10 seconds" },
-            { icon: CheckCircle2, text: "Export to Express, Hono, Fastify & more" },
+            {
+              icon: CheckCircle2,
+              text: "Export to Express, Hono, Fastify & more",
+            },
           ].map((item, i) => (
             <motion.div
               key={i}
@@ -338,7 +395,10 @@ function LeftPanel() {
               <div className="w-7 h-7 rounded-lg bg-violet-500/15 border border-violet-500/20 flex items-center justify-center flex-shrink-0">
                 <item.icon size={13} className="text-violet-400" />
               </div>
-              <span className="text-zinc-300 text-sm" style={{ fontFamily: "'DM Sans', sans-serif" }}>
+              <span
+                className="text-zinc-300 text-sm"
+                style={{ fontFamily: "'DM Sans', sans-serif" }}
+              >
                 {item.text}
               </span>
             </motion.div>
@@ -353,21 +413,43 @@ function LeftPanel() {
         transition={{ duration: 0.8, delay: 0.8 }}
         className="relative z-10 w-full"
       >
-        <div className="p-6 rounded-2xl border border-white/[0.06]"
-          style={{ background: "rgba(255,255,255,0.02)", backdropFilter: "blur(12px)" }}>
-          <div className="text-violet-400 text-3xl font-black leading-none mb-3" style={{ fontFamily: "'Syne', sans-serif" }}>"</div>
-          <p className="text-zinc-300 text-sm leading-relaxed italic mb-4"
-            style={{ fontFamily: "'DM Sans', sans-serif" }}>
-            API Forge changed how our team ships. What was a two-day process is now
-            a ten-second prompt. It's genuinely magic.
+        <div
+          className="p-6 rounded-2xl border border-white/[0.06]"
+          style={{
+            background: "rgba(255,255,255,0.02)",
+            backdropFilter: "blur(12px)",
+          }}
+        >
+          <div
+            className="text-violet-400 text-3xl font-black leading-none mb-3"
+            style={{ fontFamily: "'Syne', sans-serif" }}
+          >
+            "
+          </div>
+          <p
+            className="text-zinc-300 text-sm leading-relaxed italic mb-4"
+            style={{ fontFamily: "'DM Sans', sans-serif" }}
+          >
+            API Forge changed how our team ships. What was a two-day process is
+            now a ten-second prompt. It's genuinely magic.
           </p>
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-400 to-blue-500 flex items-center justify-center text-white text-xs font-bold">
               JK
             </div>
             <div>
-              <p className="text-white text-xs font-semibold" style={{ fontFamily: "'DM Sans', sans-serif" }}>Jamie Kim</p>
-              <p className="text-zinc-600 text-xs" style={{ fontFamily: "'DM Mono', monospace" }}>Lead Eng @ Stripe</p>
+              <p
+                className="text-white text-xs font-semibold"
+                style={{ fontFamily: "'DM Sans', sans-serif" }}
+              >
+                Jamie Kim
+              </p>
+              <p
+                className="text-zinc-600 text-xs"
+                style={{ fontFamily: "'DM Mono', monospace" }}
+              >
+                Lead Eng @ Stripe
+              </p>
             </div>
           </div>
         </div>
@@ -384,31 +466,73 @@ function RightPanel() {
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+
+  const navigate = useNavigate();
+  const login = useAuthStore((state) => state.login);
 
   const handleTabChange = (newTab: Tab) => {
     if (newTab === tab) return;
     setTab(newTab);
-    setEmail(""); setPassword(""); setName(""); setDone(false);
+    setEmail("");
+    setPassword("");
+    setName("");
+    setDone(false);
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault(); // Prevents page reload if wrapped in a <form>
     if (loading || done) return;
+
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 2200));
-    setLoading(false);
-    setDone(true);
-    setTimeout(() => setDone(false), 3000);
+    setError(""); // Clear any previous errors
+
+    try {
+      // 1. Determine which Express route to hit based on the tab
+      const endpoint = tab === "signin" ? "/auth/login" : "/auth/register";
+
+      // 2. Call your actual backend (we ignore the 'name' state because our User schema only requires email/password)
+      const response = await apiClient.post(endpoint, {
+        email,
+        password,
+      });
+
+      // 3. Success!
+      if (response.data.token) {
+        setDone(true);
+        login(response.data.token); // Save to Zustand and LocalStorage
+
+        // Give the success animation 500ms to play before redirecting
+        setTimeout(() => {
+          navigate("/dashboard");
+        }, 500);
+      }
+    } catch (err: any) {
+      // 4. Handle actual errors thrown by your backend
+      console.error("Auth Error:", err);
+      setError(
+        err.response?.data?.error || "Authentication failed. Please try again.",
+      );
+      setDone(false);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const isValid = email.includes("@") && password.length >= 6 && (tab === "signin" || name.length >= 2);
+  const isValid =
+    email.includes("@") &&
+    password.length >= 6 &&
+    (tab === "signin" || name.length >= 2);
 
   return (
     <div className="relative flex w-full lg:w-1/2 flex-col items-center justify-center px-6 py-16 min-h-screen overflow-hidden">
       {/* Background */}
       <div className="absolute inset-0 bg-zinc-950" />
-      <div className="absolute inset-0 pointer-events-none"
+      <div
+        className="absolute inset-0 pointer-events-none"
         style={{
-          background: "radial-gradient(ellipse 60% 50% at 50% 30%, rgba(37,99,235,0.06) 0%, transparent 70%)"
+          background:
+            "radial-gradient(ellipse 60% 50% at 50% 30%, rgba(37,99,235,0.06) 0%, transparent 70%)",
         }}
       />
 
@@ -417,7 +541,12 @@ function RightPanel() {
         <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-blue-600 flex items-center justify-center">
           <Zap size={15} className="text-white" />
         </div>
-        <span className="text-white font-black text-lg" style={{ fontFamily: "'Syne', sans-serif" }}>API Forge</span>
+        <span
+          className="text-white font-black text-lg"
+          style={{ fontFamily: "'Syne', sans-serif" }}
+        >
+          API Forge
+        </span>
       </div>
 
       {/* Form card */}
@@ -433,27 +562,38 @@ function RightPanel() {
           style={{
             background: "rgba(9,9,11,0.8)",
             backdropFilter: "blur(24px)",
-            boxShadow: "0 24px 80px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)"
+            boxShadow:
+              "0 24px 80px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)",
           }}
         >
           {/* Top accent line */}
-          <div className="absolute top-0 inset-x-0 h-px"
-            style={{ background: "linear-gradient(90deg, transparent, rgba(139,92,246,0.6) 40%, rgba(96,165,250,0.6) 60%, transparent)" }}
+          <div
+            className="absolute top-0 inset-x-0 h-px"
+            style={{
+              background:
+                "linear-gradient(90deg, transparent, rgba(139,92,246,0.6) 40%, rgba(96,165,250,0.6) 60%, transparent)",
+            }}
           />
 
           <div className="p-8">
             {/* Tab switcher */}
-            <div className="relative flex mb-8 p-1 rounded-xl"
-              style={{ background: "rgba(255,255,255,0.04)" }}>
+            <div
+              className="relative flex mb-8 p-1 rounded-xl"
+              style={{ background: "rgba(255,255,255,0.04)" }}
+            >
               {/* Slider */}
               <motion.div
                 className="absolute top-1 bottom-1 rounded-lg"
-                animate={{ left: tab === "signin" ? "4px" : "calc(50% + 2px)", width: "calc(50% - 6px)" }}
+                animate={{
+                  left: tab === "signin" ? "4px" : "calc(50% + 2px)",
+                  width: "calc(50% - 6px)",
+                }}
                 transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
                 style={{
-                  background: "linear-gradient(135deg, rgba(124,58,237,0.5), rgba(37,99,235,0.5))",
+                  background:
+                    "linear-gradient(135deg, rgba(124,58,237,0.5), rgba(37,99,235,0.5))",
                   boxShadow: "0 0 12px rgba(124,58,237,0.2)",
-                  border: "1px solid rgba(139,92,246,0.3)"
+                  border: "1px solid rgba(139,92,246,0.3)",
                 }}
               />
               {(["signin", "register"] as Tab[]).map((t) => (
@@ -463,7 +603,7 @@ function RightPanel() {
                   className="relative z-10 flex-1 py-2.5 text-sm font-semibold transition-colors duration-200 rounded-lg"
                   style={{
                     fontFamily: "'DM Sans', sans-serif",
-                    color: tab === t ? "#ffffff" : "#52525b"
+                    color: tab === t ? "#ffffff" : "#52525b",
                   }}
                 >
                   {t === "signin" ? "Sign In" : "Create Account"}
@@ -483,11 +623,16 @@ function RightPanel() {
               >
                 {/* Header */}
                 <div className="mb-6">
-                  <h1 className="text-white text-2xl font-black tracking-tight mb-1"
-                    style={{ fontFamily: "'Syne', sans-serif" }}>
+                  <h1
+                    className="text-white text-2xl font-black tracking-tight mb-1"
+                    style={{ fontFamily: "'Syne', sans-serif" }}
+                  >
                     {tab === "signin" ? "Welcome back." : "Join the forge."}
                   </h1>
-                  <p className="text-zinc-500 text-sm" style={{ fontFamily: "'DM Sans', sans-serif" }}>
+                  <p
+                    className="text-zinc-500 text-sm"
+                    style={{ fontFamily: "'DM Sans', sans-serif" }}
+                  >
                     {tab === "signin"
                       ? "Sign in to your workspace."
                       : "Create your account in seconds."}
@@ -503,7 +648,10 @@ function RightPanel() {
                 {/* Divider */}
                 <div className="flex items-center gap-3">
                   <div className="flex-1 h-px bg-white/[0.06]" />
-                  <span className="text-zinc-600 text-xs font-medium" style={{ fontFamily: "'DM Mono', monospace" }}>
+                  <span
+                    className="text-zinc-600 text-xs font-medium"
+                    style={{ fontFamily: "'DM Mono', monospace" }}
+                  >
                     or continue with email
                   </span>
                   <div className="flex-1 h-px bg-white/[0.06]" />
@@ -538,7 +686,9 @@ function RightPanel() {
                     icon={Lock}
                     value={password}
                     onChange={setPassword}
-                    autoComplete={tab === "signin" ? "current-password" : "new-password"}
+                    autoComplete={
+                      tab === "signin" ? "current-password" : "new-password"
+                    }
                     showToggle
                   />
                   {tab === "register" && (
@@ -551,9 +701,11 @@ function RightPanel() {
                 {/* Forgot password */}
                 {tab === "signin" && (
                   <div className="flex justify-end">
-                    <a href="#"
+                    <a
+                      href="#"
                       className="text-xs text-zinc-500 hover:text-blue-400 transition-colors"
-                      style={{ fontFamily: "'DM Sans', sans-serif" }}>
+                      style={{ fontFamily: "'DM Sans', sans-serif" }}
+                    >
                       Forgot password?
                     </a>
                   </div>
@@ -563,7 +715,9 @@ function RightPanel() {
                 <motion.button
                   onClick={handleSubmit}
                   disabled={loading || !isValid || done}
-                  whileHover={isValid && !loading && !done ? { scale: 1.01 } : {}}
+                  whileHover={
+                    isValid && !loading && !done ? { scale: 1.01 } : {}
+                  }
                   whileTap={isValid && !loading && !done ? { scale: 0.99 } : {}}
                   className="relative w-full py-3.5 rounded-xl font-bold text-sm overflow-hidden transition-all duration-300 disabled:cursor-not-allowed"
                   style={{
@@ -571,12 +725,13 @@ function RightPanel() {
                     background: done
                       ? "linear-gradient(135deg, #059669, #065f46)"
                       : isValid && !loading
-                      ? "linear-gradient(135deg, #7c3aed, #2563eb)"
-                      : "rgba(255,255,255,0.05)",
+                        ? "linear-gradient(135deg, #7c3aed, #2563eb)"
+                        : "rgba(255,255,255,0.05)",
                     color: isValid || done ? "#ffffff" : "#3f3f46",
-                    boxShadow: isValid && !loading && !done
-                      ? "0 0 20px rgba(124,58,237,0.3), 0 4px 12px rgba(0,0,0,0.3)"
-                      : "none",
+                    boxShadow:
+                      isValid && !loading && !done
+                        ? "0 0 20px rgba(124,58,237,0.3), 0 4px 12px rgba(0,0,0,0.3)"
+                        : "none",
                   }}
                 >
                   {/* Shimmer overlay on hover */}
@@ -584,7 +739,8 @@ function RightPanel() {
                     <motion.div
                       className="absolute inset-0 opacity-0 hover:opacity-100"
                       style={{
-                        background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent)",
+                        background:
+                          "linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent)",
                       }}
                     />
                   )}
@@ -599,7 +755,11 @@ function RightPanel() {
                         className="flex items-center justify-center gap-2.5"
                       >
                         <Loader2 size={16} className="animate-spin" />
-                        <span>{tab === "signin" ? "Signing in..." : "Creating account..."}</span>
+                        <span>
+                          {tab === "signin"
+                            ? "Signing in..."
+                            : "Creating account..."}
+                        </span>
                       </motion.span>
                     ) : done ? (
                       <motion.span
@@ -610,7 +770,11 @@ function RightPanel() {
                         className="flex items-center justify-center gap-2.5"
                       >
                         <CheckCircle2 size={16} />
-                        <span>{tab === "signin" ? "Welcome back!" : "Account created!"}</span>
+                        <span>
+                          {tab === "signin"
+                            ? "Welcome back!"
+                            : "Account created!"}
+                        </span>
                       </motion.span>
                     ) : (
                       <motion.span
@@ -620,7 +784,9 @@ function RightPanel() {
                         exit={{ opacity: 0 }}
                         className="flex items-center justify-center gap-2"
                       >
-                        <span>{tab === "signin" ? "Sign In" : "Create Account"}</span>
+                        <span>
+                          {tab === "signin" ? "Sign In" : "Create Account"}
+                        </span>
                         <ArrowRight size={15} />
                       </motion.span>
                     )}
@@ -629,12 +795,25 @@ function RightPanel() {
 
                 {/* Terms for register */}
                 {tab === "register" && (
-                  <p className="text-center text-zinc-600 text-xs leading-relaxed"
-                    style={{ fontFamily: "'DM Sans', sans-serif" }}>
+                  <p
+                    className="text-center text-zinc-600 text-xs leading-relaxed"
+                    style={{ fontFamily: "'DM Sans', sans-serif" }}
+                  >
                     By creating an account, you agree to our{" "}
-                    <a href="#" className="text-zinc-400 hover:text-white transition-colors underline underline-offset-2">Terms</a>
-                    {" "}and{" "}
-                    <a href="#" className="text-zinc-400 hover:text-white transition-colors underline underline-offset-2">Privacy Policy</a>.
+                    <a
+                      href="#"
+                      className="text-zinc-400 hover:text-white transition-colors underline underline-offset-2"
+                    >
+                      Terms
+                    </a>{" "}
+                    and{" "}
+                    <a
+                      href="#"
+                      className="text-zinc-400 hover:text-white transition-colors underline underline-offset-2"
+                    >
+                      Privacy Policy
+                    </a>
+                    .
                   </p>
                 )}
               </motion.div>
@@ -651,16 +830,22 @@ function RightPanel() {
           style={{ fontFamily: "'DM Sans', sans-serif" }}
         >
           {tab === "signin" ? (
-            <>Don't have an account?{" "}
-              <button onClick={() => handleTabChange("register")}
-                className="text-violet-400 hover:text-violet-300 transition-colors font-medium">
+            <>
+              Don't have an account?{" "}
+              <button
+                onClick={() => handleTabChange("register")}
+                className="text-violet-400 hover:text-violet-300 transition-colors font-medium"
+              >
                 Create one free
               </button>
             </>
           ) : (
-            <>Already have an account?{" "}
-              <button onClick={() => handleTabChange("signin")}
-                className="text-violet-400 hover:text-violet-300 transition-colors font-medium">
+            <>
+              Already have an account?{" "}
+              <button
+                onClick={() => handleTabChange("signin")}
+                className="text-violet-400 hover:text-violet-300 transition-colors font-medium"
+              >
                 Sign in
               </button>
             </>

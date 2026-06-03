@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { apiClient } from "../api/axios";
 import {
   Zap, Plus, Search, ChevronRight, ChevronDown,
   Sparkles, Loader2, Copy, Check, Send, Trash2,
@@ -639,7 +640,7 @@ function CenterPanel({ endpoint, onGenerate, generating }: {
 }
 
 // ─── Right Panel ──────────────────────────────────────────────────────────────
-function RightPanel({ endpoint, generating, hasResult }: { endpoint:Endpoint|undefined; generating:boolean; hasResult:boolean }) {
+function RightPanel({ endpoint, generating, hasResult, apiResult, error }: { endpoint:Endpoint|undefined; generating:boolean; hasResult:boolean; apiResult?: any; error?: string }) {
   const [tab, setTab]       = useState<RightTab>("response");
   const [copied, setCopied] = useState(false);
 
@@ -656,7 +657,9 @@ function RightPanel({ endpoint, generating, hasResult }: { endpoint:Endpoint|und
   const key = endpoint ? `${endpoint.method} ${endpoint.path.replace("/:id","")}` : "";
   const responseData = (hasResult && RESPONSE_SAMPLES[key]) ?? RESPONSE_SAMPLES["GET /users"];
   const schemaData   = SCHEMA_SAMPLES[key] ?? SCHEMA_SAMPLES["GET /users"];
-  const jsonStr      = JSON.stringify(tab === "schema" ? schemaData : responseData, null, 2);
+  const jsonStr = apiResult 
+    ? JSON.stringify(apiResult.previewData, null, 2) 
+    : JSON.stringify(tab === "schema" ? schemaData : responseData, null, 2);
 
   const copy = () => {
     navigator.clipboard.writeText(jsonStr);
@@ -754,6 +757,26 @@ function RightPanel({ endpoint, generating, hasResult }: { endpoint:Endpoint|und
           {tab !== "logs" ? (
             <motion.div key={tab+String(hasResult)} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}
               transition={{duration:0.2}} className="h-full overflow-y-auto py-3">
+              
+              {/* REAL DATA ADDITIONS: Error and Live URL */}
+              {error && (
+                <div className="mx-4 mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-xs font-mono">
+                  {error}
+                </div>
+              )}
+              {apiResult && (
+                <div className="mx-4 mb-4 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
+                  <p className="text-emerald-400 text-xs font-bold mb-1">✅ API Successfully Forged!</p>
+                  <p className="text-zinc-300 font-mono text-xs break-all">
+                    LIVE URL:{' '}
+                    <a href={`http://localhost:8000${apiResult.projectDetails.liveUrl}`} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">
+                      http://localhost:8000{apiResult.projectDetails.liveUrl}
+                    </a>
+                  </p>
+                </div>
+              )}
+
+              {/* The existing beautiful JSON syntax highlighter */}
               {highlight(jsonStr)}
             </motion.div>
           ) : (
@@ -802,16 +825,33 @@ export default function WorkspacePage() {
   const [selectedId, setSelectedId] = useState("e1");
   const [generating, setGenerating] = useState(false);
   const [hasResult,  setHasResult]  = useState(true);
+  
+  // NEW STATE FOR REAL DATA
+  const [apiResult, setApiResult] = useState<any>(null);
+  const [error, setError] = useState("");
 
   const onDrag1 = useCallback((dx: number) => setLeftW(w => Math.max(160, Math.min(320, w + dx))), []);
   const onDrag2 = useCallback((dx: number) => setCenterW(w => Math.max(280, Math.min(680, w + dx))), []);
 
   const endpoint = ENDPOINTS.find(e => e.id === selectedId);
 
+  // REAL API CALL TO YOUR NODE.JS BACKEND
   const handleGenerate = async (prompt: string) => {
-    setGenerating(true); setHasResult(false);
-    await new Promise(r => setTimeout(r, 2400));
-    setGenerating(false); setHasResult(true);
+    setGenerating(true); 
+    setHasResult(false);
+    setError("");
+    setApiResult(null);
+
+    try {
+      const response = await apiClient.post('/ai/generate', { prompt });
+      setApiResult(response.data);
+      setHasResult(true);
+    } catch (err: any) {
+      console.error(err);
+      setError(err.response?.data?.error || "Failed to forge API");
+    } finally {
+      setGenerating(false);
+    }
   };
 
   return (
@@ -836,13 +876,13 @@ export default function WorkspacePage() {
 
           <ResizeDivider onDrag={onDrag2}/>
 
-          {/* Right */}
+          {/* Right - PASSING THE NEW PROPS HERE */}
           <div className="flex-1 overflow-hidden min-w-0">
-            <RightPanel endpoint={endpoint} generating={generating} hasResult={hasResult}/>
+            <RightPanel endpoint={endpoint} generating={generating} hasResult={hasResult} apiResult={apiResult} error={error}/>
           </div>
         </div>
 
-        {/* Bottom status bar */}
+        {/* ... (Keep the Bottom status bar exactly as it is) ... */}
         <div className="flex items-center justify-between px-4 flex-shrink-0 border-t"
           style={{ height:28, background:"#0a0a0d", borderColor:"rgba(255,255,255,0.05)" }}>
           <div className="flex items-center gap-4">
