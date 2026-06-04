@@ -491,8 +491,8 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: (id: s
                 >
                   {[
                     { icon: ExternalLink, label: "Open" },
-                    { icon: Copy, label: "Duplicate" },
-                    { icon: Star, label: "Star" },
+                    // { icon: Copy, label: "Duplicate" },
+                    // { icon: Star, label: "Star" },
                     { icon: Trash2, label: "Delete", danger: true },
                   ].map(({ icon: Icon, label, danger }) => (
                     <button
@@ -542,6 +542,7 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: (id: s
       {/* Bottom: manage button */}
       <div className="pt-1 border-t" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
         <motion.button
+          onClick={() => window.location.href = `/project/${project.id}`}
           whileHover={{ x: 3 }}
           className="flex items-center gap-1.5 text-xs font-semibold transition-colors"
           style={{ color: "#52525b", fontFamily: "'DM Sans', sans-serif" }}

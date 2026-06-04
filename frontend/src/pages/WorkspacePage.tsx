@@ -1,6 +1,9 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiClient } from "../api/axios";
+import { useLocation } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+
 import {
   Zap, Plus, Search, ChevronRight, ChevronDown,
   Sparkles, Loader2, Copy, Check, Send, Trash2,
@@ -43,22 +46,7 @@ const METHOD_CONFIG: Record<HttpMethod, { bg: string; text: string; border: stri
   DELETE: { bg: "rgba(239,68,68,0.12)",   text: "#ef4444", border: "rgba(239,68,68,0.3)"   },
 };
 
-const ENDPOINTS: Endpoint[] = [
-  { id:"e1",  method:"GET",    path:"/users",             description:"List all users",          group:"Users",    latency:42,  status:200 },
-  { id:"e2",  method:"GET",    path:"/users/:id",         description:"Get user by ID",           group:"Users",    latency:28,  status:200, protected:true },
-  { id:"e3",  method:"POST",   path:"/users",             description:"Create new user",          group:"Users",    latency:89,  status:201 },
-  { id:"e4",  method:"PUT",    path:"/users/:id",         description:"Update user",              group:"Users",    latency:71,  status:200, protected:true },
-  { id:"e5",  method:"DELETE", path:"/users/:id",         description:"Delete user",              group:"Users",    latency:55,  status:204, protected:true },
-  { id:"e6",  method:"GET",    path:"/posts",             description:"List all posts",           group:"Posts",    latency:38,  status:200 },
-  { id:"e7",  method:"GET",    path:"/posts/:id",         description:"Get post by ID",           group:"Posts",    latency:22,  status:200 },
-  { id:"e8",  method:"POST",   path:"/posts",             description:"Create post",              group:"Posts",    latency:110, status:201, protected:true },
-  { id:"e9",  method:"PATCH",  path:"/posts/:id",         description:"Patch post fields",        group:"Posts",    latency:65,  status:200, protected:true },
-  { id:"e10", method:"DELETE", path:"/posts/:id",         description:"Delete post",              group:"Posts",    latency:48,  status:204, protected:true },
-  { id:"e11", method:"POST",   path:"/auth/login",        description:"User login (JWT)",         group:"Auth",     latency:120, status:200 },
-  { id:"e12", method:"POST",   path:"/auth/register",     description:"Register new user",        group:"Auth",     latency:95,  status:201 },
-  { id:"e13", method:"POST",   path:"/auth/refresh",      description:"Refresh access token",    group:"Auth",     latency:30,  status:200, protected:true },
-  { id:"e14", method:"GET",    path:"/analytics/events",  description:"Stream analytics events", group:"Analytics",latency:200, status:200, protected:true },
-];
+
 
 const RESPONSE_SAMPLES: Record<string, object> = {
   "GET /users": {
@@ -356,14 +344,20 @@ function TitleBar() {
 }
 
 // ─── Left Panel ───────────────────────────────────────────────────────────────
-function LeftPanel({ selected, setSelected, width }: { selected:string; setSelected:(id:string)=>void; width:number }) {
+function LeftPanel({ selectedId, selectedMethod, onSelect, width, endpoints }: { 
+  selectedId:string; selectedMethod:string; onSelect:(id:string, method:string)=>void; width:number; endpoints: any[] 
+}) {
   const [search, setSearch] = useState("");
-  const [collapsed, setCollapsed] = useState<Record<string,boolean>>({});
-  const groups = [...new Set(ENDPOINTS.map(e => e.group))];
-  const toggle = (g: string) => setCollapsed(c => ({ ...c, [g]: !c[g] }));
-  const filtered = ENDPOINTS.filter(e =>
-    e.path.toLowerCase().includes(search.toLowerCase()) ||
-    e.method.toLowerCase().includes(search.toLowerCase())
+  
+  // 1. Expand the single route into BOTH GET and POST methods
+  const expandedEndpoints = endpoints.flatMap(ep => [
+    { ...ep, method: 'GET' },
+    { ...ep, method: 'POST' }
+  ]);
+
+  // 2. Filter the expanded list
+  const filtered = expandedEndpoints.filter(e =>
+    (e.routePath || "").toLowerCase().includes(search.toLowerCase())
   );
 
   return (
@@ -376,11 +370,8 @@ function LeftPanel({ selected, setSelected, width }: { selected:string; setSelec
         <div className="flex items-center gap-1.5">
           <span className="px-1.5 py-0.5 rounded text-xs"
             style={{ background:"rgba(124,58,237,0.2)", color:"#a78bfa", fontFamily:"'JetBrains Mono',monospace", fontSize:10 }}>
-            {ENDPOINTS.length}
+            {expandedEndpoints.length}
           </span>
-          <button className="w-5 h-5 flex items-center justify-center text-zinc-700 hover:text-violet-400 transition-colors">
-            <Plus size={12}/>
-          </button>
         </div>
       </div>
 
@@ -397,78 +388,48 @@ function LeftPanel({ selected, setSelected, width }: { selected:string; setSelec
 
       {/* List */}
       <div className="flex-1 overflow-y-auto py-1">
-        {groups.map(group => {
-          const eps = filtered.filter(e => e.group === group);
-          if (!eps.length) return null;
-          const isCol = collapsed[group];
+        {filtered.map(ep => {
+          // Check if BOTH the ID and Method match the currently selected item
+          const isSel = selectedId === ep._id && selectedMethod === ep.method;
           return (
-            <div key={group}>
-              <button onClick={() => toggle(group)}
-                className="flex items-center gap-1.5 w-full px-3 py-1.5 hover:bg-white/[0.02] transition-colors">
-                {isCol ? <ChevronRight size={11} className="text-zinc-700"/> : <ChevronDown size={11} className="text-zinc-700"/>}
-                {isCol ? <Folder size={11} className="text-zinc-600"/> : <FolderOpen size={11} className="text-violet-500"/>}
-                <span className="text-xs font-semibold" style={{ color:"#52525b", fontFamily:"'JetBrains Mono',monospace" }}>{group}</span>
-                <span className="ml-auto" style={{ color:"#27272a", fontFamily:"'JetBrains Mono',monospace", fontSize:10 }}>{eps.length}</span>
-              </button>
-              <AnimatePresence>
-                {!isCol && (
-                  <motion.div initial={{ height:0, opacity:0 }} animate={{ height:"auto", opacity:1 }}
-                    exit={{ height:0, opacity:0 }} transition={{ duration:0.18 }} className="overflow-hidden">
-                    {eps.map(ep => {
-                      const isSel = selected === ep.id;
-                      return (
-                        <button key={ep.id} onClick={() => setSelected(ep.id)}
-                          className="w-full flex items-center gap-2 px-3 py-2 text-left group relative"
-                          style={{
-                            background: isSel ? "rgba(124,58,237,0.1)" : "transparent",
-                            borderLeft: `2px solid ${isSel ? "rgba(139,92,246,0.7)" : "transparent"}`,
-                          }}
-                          onMouseEnter={e => { if (!isSel) (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.025)"; }}
-                          onMouseLeave={e => { if (!isSel) (e.currentTarget as HTMLElement).style.background = "transparent"; }}
-                        >
-                          <MethodBadge method={ep.method} size="xs"/>
-                          <span className="truncate text-xs flex-1 min-w-0"
-                            style={{ color: isSel ? "#d4d4d8" : "#71717a", fontFamily:"'JetBrains Mono',monospace" }}>
-                            {ep.path}
-                          </span>
-                          {ep.protected && <Lock size={9} style={{ color:"#3f3f46", flexShrink:0 }}/>}
-                          {ep.status && (
-                            <span className="hidden group-hover:inline"
-                              style={{ color: ep.status<300?"#10b981":"#ef4444", fontFamily:"'JetBrains Mono',monospace", fontSize:10 }}>
-                              {ep.status}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            <button key={`${ep._id}-${ep.method}`} onClick={() => onSelect(ep._id, ep.method)}
+              className="w-full flex items-center gap-2 px-3 py-2 text-left group relative"
+              style={{
+                background: isSel ? "rgba(124,58,237,0.1)" : "transparent",
+                borderLeft: `2px solid ${isSel ? "rgba(139,92,246,0.7)" : "transparent"}`,
+              }}
+              onMouseEnter={e => { if (!isSel) (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.025)"; }}
+              onMouseLeave={e => { if (!isSel) (e.currentTarget as HTMLElement).style.background = "transparent"; }}
+            >
+              <MethodBadge method={ep.method as any} size="xs"/>
+              <span className="truncate text-xs flex-1 min-w-0"
+                style={{ color: isSel ? "#d4d4d8" : "#71717a", fontFamily:"'JetBrains Mono',monospace" }}>
+                /{ep.routePath}
+              </span>
+            </button>
           );
         })}
-      </div>
-
-      {/* Status bar */}
-      <div className="flex items-center gap-2 px-3 py-2 border-t flex-shrink-0"
-        style={{ borderColor:"rgba(255,255,255,0.05)", background:"rgba(0,0,0,0.25)" }}>
-        <Wifi size={10} className="text-emerald-500"/>
-        <span style={{ color:"#27272a", fontFamily:"'JetBrains Mono',monospace", fontSize:10 }}>mock://localhost:4000</span>
+        {filtered.length === 0 && (
+          <div className="p-4 text-center text-xs text-zinc-600 font-mono">
+            No endpoints yet. Describe an API to forge one!
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
 // ─── Center Panel ─────────────────────────────────────────────────────────────
-function CenterPanel({ endpoint, onGenerate, generating }: {
-  endpoint: Endpoint|undefined; onGenerate: (p:string)=>void; generating: boolean;
+function CenterPanel({ endpoint, onGenerate, generating, onSend, projectId }: {
+  endpoint: any; selectedMethod: string; onGenerate: (p:string)=>void; generating: boolean; onSend: (method: string, body: string) => void; projectId: string | null;
 }) {
   const [prompt, setPrompt]       = useState("");
   const [tab, setTab]             = useState<CenterTab>("params");
-  const [method, setMethod]       = useState<HttpMethod>(endpoint?.method ?? "GET");
+  const [method, setMethod]       = useState<HttpMethod>("GET");
   const [urlVal, setUrlVal]       = useState("");
   const [focused, setFocused]     = useState(false);
   const [methodOpen, setMethodOpen] = useState(false);
+  const [selectedMethod, setSelectedMethod] = useState<string>("GET");
   const [params, setParams]       = useState<KVRow[]>([
     { key:"limit", value:"20", enabled:true }, { key:"page", value:"1", enabled:true }
   ]);
@@ -479,8 +440,11 @@ function CenterPanel({ endpoint, onGenerate, generating }: {
   const [body, setBody]           = useState(`{\n  "name": "New User",\n  "email": "user@example.com",\n  "role": "member"\n}`);
 
   useEffect(() => {
-    if (endpoint) { setMethod(endpoint.method); setUrlVal(`https://api.example.com${endpoint.path}`); }
-  }, [endpoint?.id]);
+    if (endpoint && projectId) { 
+      setMethod(selectedMethod as HttpMethod); // <-- DYNAMICALLY SET THIS
+      setUrlVal(`http://localhost:8000/api/mock/${projectId}/${endpoint.routePath}`); 
+    }
+  }, [endpoint?._id, projectId, selectedMethod]);
 
   const tabs: { id: CenterTab; label: string }[] = [
     { id:"params", label:"Params" }, { id:"headers", label:"Headers" },
@@ -584,6 +548,7 @@ function CenterPanel({ endpoint, onGenerate, generating }: {
             className="flex-1 h-9 px-3 bg-transparent outline-none min-w-0"
             style={{ color:"#a1a1aa", fontFamily:"'JetBrains Mono',monospace", fontSize:12 }}/>
           <motion.button whileHover={{scale:1.05}} whileTap={{scale:0.95}}
+            onClick={() => onSend(method, body)}
             className="flex items-center gap-1.5 px-3 h-9 border-l text-xs font-semibold"
             style={{ borderColor:"rgba(255,255,255,0.07)", color:"#10b981", fontFamily:"'DM Sans',sans-serif" }}>
             <Play size={11} className="fill-emerald-500"/> Send
@@ -640,7 +605,7 @@ function CenterPanel({ endpoint, onGenerate, generating }: {
 }
 
 // ─── Right Panel ──────────────────────────────────────────────────────────────
-function RightPanel({ endpoint, generating, hasResult, apiResult, error }: { endpoint:Endpoint|undefined; generating:boolean; hasResult:boolean; apiResult?: any; error?: string }) {
+function RightPanel({ endpoint, generating, hasResult, apiResult, error }: { endpoint:any; generating:boolean; hasResult:boolean; apiResult?: any; error?: string }) {
   const [tab, setTab]       = useState<RightTab>("response");
   const [copied, setCopied] = useState(false);
 
@@ -654,7 +619,7 @@ function RightPanel({ endpoint, generating, hasResult, apiResult, error }: { end
     { time:"10:42:44.330", level:"info",    message:"Schema validation passed for PATCH /posts/pst_001" },
   ];
 
-  const key = endpoint ? `${endpoint.method} ${endpoint.path.replace("/:id","")}` : "";
+  const key = endpoint ? `GET /${endpoint.routePath || ""}` : "";
   const responseData = (hasResult && RESPONSE_SAMPLES[key]) ?? RESPONSE_SAMPLES["GET /users"];
   const schemaData   = SCHEMA_SAMPLES[key] ?? SCHEMA_SAMPLES["GET /users"];
   const jsonStr = apiResult 
@@ -822,20 +787,38 @@ export default function WorkspacePage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [leftW,   setLeftW]   = useState(220);
   const [centerW, setCenterW] = useState(440);
-  const [selectedId, setSelectedId] = useState("e1");
   const [generating, setGenerating] = useState(false);
   const [hasResult,  setHasResult]  = useState(true);
+
+  const [selectedId, setSelectedId] = useState("");
+  const [selectedMethod, setSelectedMethod] = useState<string>("GET");
   
-  // NEW STATE FOR REAL DATA
   const [apiResult, setApiResult] = useState<any>(null);
   const [error, setError] = useState("");
+
+  // Grab the ?project= ID from the URL
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const projectId = searchParams.get('project');
+
+  // Fetch the real project and endpoints
+  const { data, refetch } = useQuery({
+    queryKey: ['workspace-project', projectId],
+    queryFn: async () => {
+      const res = await apiClient.get(`/mock/projects/${projectId}`);
+      return res.data;
+    },
+    enabled: !!projectId, 
+  });
 
   const onDrag1 = useCallback((dx: number) => setLeftW(w => Math.max(160, Math.min(320, w + dx))), []);
   const onDrag2 = useCallback((dx: number) => setCenterW(w => Math.max(280, Math.min(680, w + dx))), []);
 
-  const endpoint = ENDPOINTS.find(e => e.id === selectedId);
+  const realEndpoints = data?.endpoints || [];
+  
+  // Find the selected endpoint data to pass to Center and Right panels (if needed later)
+  const endpoint = realEndpoints.find((e: any) => e._id === selectedId);
 
-  // REAL API CALL TO YOUR NODE.JS BACKEND
   const handleGenerate = async (prompt: string) => {
     setGenerating(true); 
     setHasResult(false);
@@ -846,11 +829,55 @@ export default function WorkspacePage() {
       const response = await apiClient.post('/ai/generate', { prompt });
       setApiResult(response.data);
       setHasResult(true);
+      
+      // If we are editing an existing project, tell React Query to fetch the updated list of endpoints!
+      if (projectId) {
+        refetch();
+      }
     } catch (err: any) {
       console.error(err);
       setError(err.response?.data?.error || "Failed to forge API");
     } finally {
       setGenerating(false);
+    }
+  };
+
+  // NEW: Fetch data from the live mock server when "Send" is clicked
+  // NEW: Fetch data dynamically based on the selected method!
+  const handleSend = async (method: string, requestBody: string) => {
+    if (!endpoint || !projectId) return;
+    
+    setError("");
+    setApiResult(null);
+
+    try {
+      // 1. Safely parse the JSON body if it's a POST, PUT, or PATCH request
+      let parsedBody = undefined;
+      if (["POST", "PUT", "PATCH"].includes(method) && requestBody) {
+        try {
+          parsedBody = JSON.parse(requestBody);
+        } catch (e) {
+          setError("Invalid JSON format in the Request Body tab.");
+          return;
+        }
+      }
+
+      // 2. Call your dynamic mock engine using the selected method!
+      const response = await apiClient({
+        method: method.toLowerCase(), // axios expects 'get', 'post', etc.
+        url: `/mock/${projectId}/${endpoint.routePath}`,
+        data: parsedBody // This attaches the JSON body for POST/PUT requests
+      });
+      
+      // 3. Structure it so RightPanel renders it beautifully
+      setApiResult({
+        projectDetails: { liveUrl: `/api/mock/${projectId}/${endpoint.routePath}` },
+        previewData: response.data
+      });
+      setHasResult(true);
+    } catch (err: any) {
+      console.error(err);
+      setError(err.response?.data?.error || "Failed to fetch mock data. Ensure the route supports this method.");
     }
   };
 
@@ -860,53 +887,34 @@ export default function WorkspacePage() {
       <div ref={containerRef} className="flex flex-col" style={{ height:"100vh", background:"#09090b", overflow:"hidden" }}>
         <TitleBar/>
 
-        {/* 3-panel */}
         <div className="flex flex-1 overflow-hidden">
-          {/* Left */}
+          {/* Left Panel - Passing real endpoints */}
           <div className="flex-shrink-0 overflow-hidden" style={{ width:leftW, borderRight:"1px solid rgba(255,255,255,0.06)" }}>
-            <LeftPanel selected={selectedId} setSelected={setSelectedId} width={leftW}/>
+            <LeftPanel 
+               selectedId={selectedId} 
+               selectedMethod={selectedMethod} 
+               onSelect={(id, method) => { setSelectedId(id); setSelectedMethod(method); }} 
+               width={leftW} 
+               endpoints={realEndpoints} 
+            />
           </div>
 
           <ResizeDivider onDrag={onDrag1}/>
 
           {/* Center */}
           <div className="flex-shrink-0 overflow-hidden" style={{ width:centerW, borderRight:"1px solid rgba(255,255,255,0.06)" }}>
-            <CenterPanel endpoint={endpoint} onGenerate={handleGenerate} generating={generating}/>
+            <CenterPanel endpoint={endpoint} selectedMethod={selectedMethod} onGenerate={handleGenerate} generating={generating} onSend={handleSend} projectId={projectId}/>
           </div>
 
           <ResizeDivider onDrag={onDrag2}/>
 
-          {/* Right - PASSING THE NEW PROPS HERE */}
+          {/* Right */}
           <div className="flex-1 overflow-hidden min-w-0">
             <RightPanel endpoint={endpoint} generating={generating} hasResult={hasResult} apiResult={apiResult} error={error}/>
           </div>
         </div>
 
-        {/* ... (Keep the Bottom status bar exactly as it is) ... */}
-        <div className="flex items-center justify-between px-4 flex-shrink-0 border-t"
-          style={{ height:28, background:"#0a0a0d", borderColor:"rgba(255,255,255,0.05)" }}>
-          <div className="flex items-center gap-4">
-            {[
-              { icon: Zap,          label:"API Forge",    color:"#7c3aed" },
-              { icon: Globe,        label:"Commerce API", color:"#52525b" },
-              { icon: GitBranchIcon,label:"main",         color:"#52525b" },
-            ].map(({ icon:Icon, label, color }, i) => (
-              <div key={i} className="flex items-center gap-1.5">
-                <Icon size={10} style={{ color }}/>
-                <span style={{ color:"#3f3f46", fontFamily:"'JetBrains Mono',monospace", fontSize:10 }}>{label}</span>
-              </div>
-            ))}
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1.5">
-              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" style={{ animation:"blinkA 2s ease-in-out infinite" }}/>
-              <span style={{ color:"#3f3f46", fontFamily:"'JetBrains Mono',monospace", fontSize:10 }}>Mock server running</span>
-            </div>
-            <span style={{ color:"#27272a", fontFamily:"'JetBrains Mono',monospace", fontSize:10 }}>
-              {ENDPOINTS.length} endpoints · 0 errors
-            </span>
-          </div>
-        </div>
+        {/* ... (Bottom status bar) ... */}
       </div>
     </>
   );

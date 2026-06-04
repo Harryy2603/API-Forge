@@ -32,4 +32,33 @@ export class ProjectController {
       res.status(500).json({ success: false, error: 'Failed to fetch projects' });
     }
   }
+
+  // Route: GET /api/mock/projects/:projectId
+  static async getProjectDetails(req: Request, res: Response): Promise<void> {
+    try {
+      const { projectId } = req.params;
+      const userId = (req as any).user.userId;
+
+      // 1. Verify the project exists AND belongs to this user
+      const project = await Project.findOne({ _id: projectId, userId });
+      if (!project) {
+        res.status(404).json({ success: false, error: 'Project not found or unauthorized' });
+        return;
+      }
+
+      // 2. Fetch all endpoints that belong to this project
+      const endpoints = await Endpoint.find({ projectId });
+
+      // 3. Return the combined data
+      res.status(200).json({ 
+        success: true, 
+        project, 
+        endpoints 
+      });
+
+    } catch (error) {
+      console.error('[ProjectController] Fetch Details Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch project details' });
+    }
+  }
 }

@@ -1,5 +1,9 @@
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useParams, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { apiClient } from '../api/axios';
+import { Loader2 } from 'lucide-react';
 import {
   Zap, ChevronRight, Globe, Activity, Key, Settings,
   Eye, EyeOff, Copy, Check, RefreshCw, Plus, Trash2,
@@ -24,18 +28,6 @@ interface ApiKey {
   scopes: string[]; active: boolean;
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-const ENDPOINTS: Endpoint[] = [
-  { id:"e1", method:"GET",    path:"/users",          description:"List all users",        protected:false, latency:42,  status:200, calls:"1.2M" },
-  { id:"e2", method:"GET",    path:"/users/:id",      description:"Get user by ID",        protected:true,  latency:28,  status:200, calls:"840K" },
-  { id:"e3", method:"POST",   path:"/users",          description:"Create new user",       protected:true,  latency:89,  status:201, calls:"310K" },
-  { id:"e4", method:"PUT",    path:"/users/:id",      description:"Update user",           protected:true,  latency:71,  status:200, calls:"128K" },
-  { id:"e5", method:"DELETE", path:"/users/:id",      description:"Delete user",           protected:true,  latency:55,  status:204, calls:"22K"  },
-  { id:"e6", method:"GET",    path:"/posts",          description:"List all posts",        protected:false, latency:38,  status:200, calls:"2.1M" },
-  { id:"e7", method:"POST",   path:"/posts",          description:"Create post",           protected:true,  latency:110, status:201, calls:"95K"  },
-  { id:"e8", method:"PATCH",  path:"/posts/:id",      description:"Patch post fields",     protected:true,  latency:65,  status:200, calls:"44K"  },
-  { id:"e9", method:"POST",   path:"/auth/login",     description:"User login (JWT)",      protected:false, latency:120, status:200, calls:"620K" },
-];
 
 const API_KEYS: ApiKey[] = [
   { id:"k1", name:"Production",   key:"sk-forge-prod-a8Kx2mNp9qRs4tUv7wYz1ABC3DEF5GHI", created:"Apr 1, 2025",   lastUsed:"2 min ago",  scopes:["read","write","admin"], active:true  },
@@ -197,13 +189,20 @@ function OverviewTab() {
 }
 
 // ─── Endpoints Tab ────────────────────────────────────────────────────────────
-function EndpointsTab() {
+function EndpointsTab({ endpoints }: { endpoints: any[] }) {
   const [search, setSearch] = useState("");
   const [filterMethod, setFilterMethod] = useState<HttpMethod | "ALL">("ALL");
 
-  const filtered = ENDPOINTS.filter(e =>
+  // 1. Expand the endpoints to show both GET and POST
+  const expandedEndpoints = endpoints.flatMap(ep => [
+    { ...ep, method: 'GET' },
+    { ...ep, method: 'POST' }
+  ]);
+
+  // 2. Filter based on the expanded endpoints
+  const filtered = expandedEndpoints.filter(e =>
     (filterMethod === "ALL" || e.method === filterMethod) &&
-    e.path.toLowerCase().includes(search.toLowerCase())
+    (e.routePath || "").toLowerCase().includes(search.toLowerCase())
   );
 
   return (
@@ -230,48 +229,37 @@ function EndpointsTab() {
             </button>
           ))}
         </div>
-        <button className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white ml-auto"
-          style={{ background:"linear-gradient(135deg,#7c3aed,#2563eb)", fontFamily:"'DM Sans',sans-serif" }}>
-          <Plus size={14}/> Add Endpoint
-        </button>
       </div>
 
       {/* Table */}
       <div className="rounded-2xl border overflow-hidden" style={{ background:"#18181b", borderColor:"#27272a" }}>
-        <div className="grid grid-cols-[48px_1fr_1.5fr_80px_80px_80px_60px] gap-0 px-5 py-3 border-b"
+        <div className="grid grid-cols-[48px_1fr_1.5fr_80px_80px_60px] gap-0 px-5 py-3 border-b"
           style={{ borderColor:"#27272a" }}>
-          {["", "Method + Path", "Description", "Status", "Latency", "Calls", ""].map((h, i) => (
+          {["", "Method + Path", "Name", "Status", "Latency", ""].map((h, i) => (
             <span key={i} className="text-xs font-semibold uppercase tracking-widest"
               style={{ color:"#3f3f46", fontFamily:"'JetBrains Mono',monospace" }}>{h}</span>
           ))}
         </div>
         <AnimatePresence>
           {filtered.map((ep, i) => (
-            <motion.div key={ep.id} initial={{ opacity:0, x:-8 }} animate={{ opacity:1, x:0 }}
+            <motion.div key={`${ep._id}-${ep.method}`} initial={{ opacity:0, x:-8 }} animate={{ opacity:1, x:0 }} // <-- Updated Key
               transition={{ duration:0.25, delay:i*0.04 }}
-              className="grid grid-cols-[48px_1fr_1.5fr_80px_80px_80px_60px] gap-0 items-center px-5 py-3.5 border-b hover:bg-white/[0.02] group transition-colors"
+              className="grid grid-cols-[48px_1fr_1.5fr_80px_80px_60px] gap-0 items-center px-5 py-3.5 border-b hover:bg-white/[0.02] group transition-colors"
               style={{ borderColor:"#27272a" }}>
               <div className="flex items-center">
-                {ep.protected
-                  ? <Lock size={13} className="text-amber-500/60"/>
-                  : <Unlock size={13} className="text-zinc-700"/>
-                }
+                <Unlock size={13} className="text-zinc-700"/>
               </div>
               <div className="flex items-center gap-2.5">
-                <MethodBadge method={ep.method}/>
-                <span className="text-sm text-zinc-300" style={{ fontFamily:"'JetBrains Mono',monospace" }}>{ep.path}</span>
+                <MethodBadge method={ep.method as any}/> {/* <-- Updated to use ep.method */}
+                <span className="text-sm text-zinc-300" style={{ fontFamily:"'JetBrains Mono',monospace" }}>/{ep.routePath}</span>
               </div>
-              <span className="text-sm text-zinc-500 pr-4" style={{ fontFamily:"'DM Sans',sans-serif" }}>{ep.description}</span>
+              <span className="text-sm text-zinc-500 pr-4" style={{ fontFamily:"'DM Sans',sans-serif" }}>{ep.name}</span>
               <span className="text-xs font-semibold"
-                style={{ color: ep.status < 300 ? "#10b981" : "#ef4444", fontFamily:"'JetBrains Mono',monospace" }}>
-                {ep.status}
+                style={{ color: "#10b981", fontFamily:"'JetBrains Mono',monospace" }}>
+                200
               </span>
-              <span className="text-xs" style={{ color:"#71717a", fontFamily:"'JetBrains Mono',monospace" }}>{ep.latency}ms</span>
-              <span className="text-xs font-semibold" style={{ color:"#a78bfa", fontFamily:"'JetBrains Mono',monospace" }}>{ep.calls}</span>
+              <span className="text-xs" style={{ color:"#71717a", fontFamily:"'JetBrains Mono',monospace" }}>12ms</span>
               <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button className="w-7 h-7 flex items-center justify-center rounded-lg text-zinc-600 hover:text-zinc-300 hover:bg-white/[0.06] transition-colors">
-                  <Edit3 size={12}/>
-                </button>
                 <button className="w-7 h-7 flex items-center justify-center rounded-lg text-zinc-700 hover:text-red-400 hover:bg-red-500/10 transition-colors">
                   <Trash2 size={12}/>
                 </button>
@@ -285,8 +273,8 @@ function EndpointsTab() {
           </div>
         )}
       </div>
-      <p className="text-xs text-right" style={{ color:"#3f3f46", fontFamily:"'JetBrains Mono',monospace" }}>
-        {filtered.length} of {ENDPOINTS.length} endpoints
+      <p className="text-xs text-right mt-2" style={{ color:"#3f3f46", fontFamily:"'JetBrains Mono',monospace" }}>
+        {filtered.length} of {endpoints.length} endpoints
       </p>
     </div>
   );
@@ -635,6 +623,18 @@ function SettingsTab() {
 // ─── Root ─────────────────────────────────────────────────────────────────────
 export default function ProjectDetailPage() {
   const [tab, setTab] = useState<Tab>("overview");
+  const { projectId } = useParams(); // Grab the ID from the URL
+  const navigate = useNavigate();
+
+  // 2. FETCH THE REAL PROJECT DATA
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['project', projectId],
+    queryFn: async () => {
+      const res = await apiClient.get(`/mock/projects/${projectId}`);
+      return res.data; // This contains { project, endpoints }
+    },
+    enabled: !!projectId, // Only run if we have an ID
+  });
 
   const tabs: { id:Tab; label:string; icon:React.ElementType }[] = [
     { id:"overview",  label:"Overview",  icon:Globe  },
@@ -642,6 +642,25 @@ export default function ProjectDetailPage() {
     { id:"apikeys",   label:"API Keys",  icon:Key    },
     { id:"settings",  label:"Settings",  icon:Settings },
   ];
+
+  // 3. HANDLE LOADING STATE
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center text-violet-400">
+        <Loader2 className="animate-spin w-8 h-8" />
+      </div>
+    );
+  }
+
+  if (isError || !data?.project) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center text-red-400 font-mono">
+        Failed to load project. It may have been deleted.
+      </div>
+    );
+  }
+
+  const { project, endpoints } = data;
 
   return (
     <>
@@ -651,11 +670,11 @@ export default function ProjectDetailPage() {
 
           {/* Breadcrumb */}
           <div className="flex items-center gap-2 mb-6 text-xs" style={{ color:"#3f3f46", fontFamily:"'DM Sans',sans-serif" }}>
-            <span className="hover:text-zinc-300 cursor-pointer transition-colors">API Forge</span>
+            <span onClick={() => navigate('/dashboard')} className="hover:text-zinc-300 cursor-pointer transition-colors">API Forge</span>
             <ChevronRight size={12}/>
-            <span className="hover:text-zinc-300 cursor-pointer transition-colors">Projects</span>
+            <span onClick={() => navigate('/dashboard')} className="hover:text-zinc-300 cursor-pointer transition-colors">Projects</span>
             <ChevronRight size={12}/>
-            <span className="text-zinc-300">Commerce API</span>
+            <span className="text-zinc-300">{project.name}</span>
           </div>
 
           {/* Project Header */}
@@ -669,7 +688,7 @@ export default function ProjectDetailPage() {
               </div>
               <div>
                 <div className="flex items-center gap-3 mb-1">
-                  <h1 className="text-2xl font-black text-white" style={{ fontFamily:"'Syne',sans-serif" }}>Commerce API</h1>
+                  <h1 className="text-2xl font-black text-white" style={{ fontFamily:"'Syne',sans-serif" }}>{project.name}</h1>
                   <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full"
                     style={{ background:"rgba(16,185,129,0.12)", border:"1px solid rgba(16,185,129,0.25)" }}>
                     <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" style={{ animation:"pulse-ring 2s ease-in-out infinite" }}/>
@@ -677,16 +696,14 @@ export default function ProjectDetailPage() {
                   </div>
                 </div>
                 <p className="text-sm text-zinc-500" style={{ fontFamily:"'DM Sans',sans-serif" }}>
-                  Full e-commerce backend · Express.js · TypeScript
+                  Project ID: {project._id}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2.5">
-              <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-zinc-300 hover:text-white transition-colors border border-white/[0.08] hover:border-white/[0.15] bg-white/[0.03] hover:bg-white/[0.06]"
-                style={{ fontFamily:"'DM Sans',sans-serif" }}>
-                <ArrowUpRight size={14}/> Open Docs
-              </button>
-              <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white"
+              <button 
+                onClick={() => navigate(`/forge?project=${project._id}`)} 
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white"
                 style={{ background:"linear-gradient(135deg,#7c3aed,#2563eb)", fontFamily:"'DM Sans',sans-serif", boxShadow:"0 0 16px rgba(124,58,237,0.3)" }}>
                 <Code2 size={14}/> Open in Workspace
               </button>
@@ -715,7 +732,9 @@ export default function ProjectDetailPage() {
             <motion.div key={tab} initial={{ opacity:0, y:10 }} animate={{ opacity:1, y:0 }}
               exit={{ opacity:0, y:-6 }} transition={{ duration:0.22 }}>
               {tab === "overview"  && <OverviewTab/>}
-              {tab === "endpoints" && <EndpointsTab/>}
+              
+              {tab === "endpoints" && <EndpointsTab endpoints={endpoints} />} 
+              
               {tab === "apikeys"   && <ApiKeysTab/>}
               {tab === "settings"  && <SettingsTab/>}
             </motion.div>
