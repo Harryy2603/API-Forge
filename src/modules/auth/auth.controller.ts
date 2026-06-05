@@ -65,4 +65,25 @@ export class AuthController {
       res.status(500).json({ error: 'Internal Server Error' });
     }
   }
+
+  // Route: GET /api/auth/me
+  static async getMe(req: Request, res: Response): Promise<void> {
+    try {
+      // The auth middleware attaches the userId to the request
+      const userId = (req as any).user.userId;
+
+      // Find the user, but explicitly EXCLUDE the password hash from the result
+      const user = await User.findById(userId).select('-passwordHash');
+      
+      if (!user) {
+        res.status(404).json({ success: false, error: 'User not found' });
+        return;
+      }
+
+      res.status(200).json({ success: true, user });
+    } catch (error) {
+      console.error('[AuthController] Get Me Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch user profile' });
+    }
+  }
 }

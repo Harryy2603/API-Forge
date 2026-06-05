@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import Project from './models/Project';
 import Endpoint from './models/Endpoint';
+import MockData from './models/MockData';
 
 export class ProjectController {
   
@@ -59,6 +60,31 @@ export class ProjectController {
     } catch (error) {
       console.error('[ProjectController] Fetch Details Error:', error);
       res.status(500).json({ success: false, error: 'Failed to fetch project details' });
+    }
+  }
+
+  // Route: DELETE /api/mock/projects/:projectId
+  static async deleteProject(req: Request, res: Response): Promise<void> {
+    try {
+      const { projectId } = req.params;
+      const userId = (req as any).user.userId;
+
+      // 1. Find and delete the project (ensuring it belongs to this user)
+      const project = await Project.findOneAndDelete({ _id: projectId, userId });
+      if (!project) {
+        res.status(404).json({ success: false, error: 'Project not found' });
+        return;
+      }
+
+      // 2. Cascade delete: Destroy all endpoints and mock data tied to this project
+      await Endpoint.deleteMany({ projectId });
+      await MockData.deleteMany({ projectId });
+
+      res.status(200).json({ success: true, message: 'Project deleted successfully' });
+
+    } catch (error) {
+      console.error('[ProjectController] Delete Project Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to delete project' });
     }
   }
 }

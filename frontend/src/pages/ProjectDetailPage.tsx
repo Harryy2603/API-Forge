@@ -97,97 +97,53 @@ function CopyButton({ text, size = 14 }: { text: string; size?: number }) {
 }
 
 // ─── Overview Tab ─────────────────────────────────────────────────────────────
-function OverviewTab() {
-  const stats = [
-    { label:"Total Requests", value:"10.2M", delta:"+14.2%", up:true,  color:"#a78bfa" },
-    { label:"Endpoints",      value:"9",     delta:"0",       up:null,  color:"#60a5fa" },
-    { label:"Avg Latency",    value:"68ms",  delta:"-4ms",    up:true,  color:"#10b981" },
-    { label:"Error Rate",     value:"0.12%", delta:"+0.01%",  up:false, color:"#f59e0b" },
-  ];
-
+function OverviewTab({ project, endpoints }: { project: any; endpoints: any[] }) {
   return (
     <div className="space-y-8">
-      {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((s, i) => (
-          <motion.div key={i} initial={{ opacity:0, y:16 }} animate={{ opacity:1, y:0 }}
-            transition={{ duration:0.4, delay:i*0.07 }}
-            className="p-5 rounded-2xl border"
-            style={{ background:"#18181b", borderColor:"#27272a" }}>
-            <p className="text-xs font-semibold uppercase tracking-widest mb-3"
-              style={{ color:"#52525b", fontFamily:"'JetBrains Mono',monospace" }}>{s.label}</p>
-            <p className="text-3xl font-black mb-2 tracking-tight"
-              style={{ color:"#f4f4f5", fontFamily:"'Syne',sans-serif" }}>{s.value}</p>
-            {s.up !== null && (
-              <span className="text-xs font-medium"
-                style={{ color: s.up ? "#10b981" : "#ef4444", fontFamily:"'DM Sans',sans-serif" }}>
-                {s.delta} this week
-              </span>
-            )}
-          </motion.div>
-        ))}
-      </div>
-
-      {/* Recent Activity */}
-      <div className="rounded-2xl border overflow-hidden" style={{ background:"#18181b", borderColor:"#27272a" }}>
-        <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor:"#27272a" }}>
-          <h3 className="text-sm font-bold text-zinc-100" style={{ fontFamily:"'Syne',sans-serif" }}>Recent Requests</h3>
-          <span className="text-xs" style={{ color:"#52525b", fontFamily:"'JetBrains Mono',monospace" }}>Last 24 hours</span>
+      {/* Real Stats */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="p-5 rounded-2xl border" style={{ background:"#18181b", borderColor:"#27272a" }}>
+          <p className="text-xs font-semibold uppercase tracking-widest mb-3"
+            style={{ color:"#52525b", fontFamily:"'JetBrains Mono',monospace" }}>Total Endpoints</p>
+          <p className="text-3xl font-black tracking-tight"
+            style={{ color:"#f4f4f5", fontFamily:"'Syne',sans-serif" }}>{endpoints.length}</p>
         </div>
-        <div>
-          {[
-            { method:"GET",    path:"/users",      status:200, ms:42,  time:"2 min ago"  },
-            { method:"POST",   path:"/auth/login", status:200, ms:120, time:"5 min ago"  },
-            { method:"DELETE", path:"/users/:id",  status:404, ms:18,  time:"12 min ago" },
-            { method:"GET",    path:"/posts",      status:200, ms:38,  time:"18 min ago" },
-            { method:"POST",   path:"/users",      status:201, ms:89,  time:"31 min ago" },
-          ].map((row, i) => (
-            <div key={i} className="flex items-center gap-4 px-6 py-3.5 border-b hover:bg-white/[0.02] transition-colors"
-              style={{ borderColor:"#27272a" }}>
-              <MethodBadge method={row.method as HttpMethod}/>
-              <span className="flex-1 text-sm text-zinc-400" style={{ fontFamily:"'JetBrains Mono',monospace" }}>{row.path}</span>
-              <span className="text-xs px-2 py-0.5 rounded-full font-semibold"
-                style={{
-                  background: row.status < 300 ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.1)",
-                  color: row.status < 300 ? "#10b981" : "#ef4444",
-                  border: `1px solid ${row.status < 300 ? "rgba(16,185,129,0.2)" : "rgba(239,68,68,0.2)"}`,
-                  fontFamily:"'JetBrains Mono',monospace",
-                }}>
-                {row.status}
-              </span>
-              <span className="text-xs w-12 text-right" style={{ color:"#52525b", fontFamily:"'JetBrains Mono',monospace" }}>
-                {row.ms}ms
-              </span>
-              <span className="text-xs w-20 text-right" style={{ color:"#3f3f46", fontFamily:"'DM Sans',sans-serif" }}>{row.time}</span>
-            </div>
-          ))}
+        <div className="p-5 rounded-2xl border" style={{ background:"#18181b", borderColor:"#27272a" }}>
+          <p className="text-xs font-semibold uppercase tracking-widest mb-3"
+            style={{ color:"#52525b", fontFamily:"'JetBrains Mono',monospace" }}>Created Date</p>
+          <p className="text-3xl font-black tracking-tight"
+            style={{ color:"#f4f4f5", fontFamily:"'Syne',sans-serif" }}>
+            {new Date(project.createdAt).toLocaleDateString()}
+          </p>
         </div>
       </div>
 
-      {/* Framework badge */}
+      {/* Real Infrastructure Details */}
       <div className="flex items-center gap-6">
-        {[
-          { label:"Framework",   value:"Express.js",   icon:Code2   },
-          { label:"Language",    value:"TypeScript",   icon:Hash    },
-          { label:"Created",     value:"Apr 1, 2025",  icon:Calendar },
-          { label:"Mock Server", value:"Running",      icon:Activity },
-        ].map(({ label, value, icon:Icon }, i) => (
-          <div key={i} className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg flex items-center justify-center"
-              style={{ background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.07)" }}>
-              <Icon size={13} className="text-zinc-600"/>
-            </div>
-            <div>
-              <p className="text-xs" style={{ color:"#3f3f46", fontFamily:"'DM Sans',sans-serif" }}>{label}</p>
-              <p className="text-sm font-semibold text-zinc-300" style={{ fontFamily:"'DM Sans',sans-serif" }}>{value}</p>
-            </div>
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg flex items-center justify-center"
+            style={{ background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.07)" }}>
+            <Code2 size={13} className="text-zinc-600"/>
           </div>
-        ))}
+          <div>
+            <p className="text-xs" style={{ color:"#3f3f46", fontFamily:"'DM Sans',sans-serif" }}>Engine</p>
+            <p className="text-sm font-semibold text-zinc-300" style={{ fontFamily:"'DM Sans',sans-serif" }}>Express + MongoDB</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg flex items-center justify-center"
+            style={{ background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.07)" }}>
+            <Activity size={13} className="text-zinc-600"/>
+          </div>
+          <div>
+            <p className="text-xs" style={{ color:"#3f3f46", fontFamily:"'DM Sans',sans-serif" }}>Mock Server</p>
+            <p className="text-sm font-semibold text-emerald-400" style={{ fontFamily:"'DM Sans',sans-serif" }}>Live & Routing</p>
+          </div>
+        </div>
       </div>
     </div>
   );
 }
-
 // ─── Endpoints Tab ────────────────────────────────────────────────────────────
 function EndpointsTab({ endpoints }: { endpoints: any[] }) {
   const [search, setSearch] = useState("");
@@ -217,7 +173,7 @@ function EndpointsTab({ endpoints }: { endpoints: any[] }) {
             style={{ fontFamily:"'JetBrains Mono',monospace" }}/>
         </div>
         <div className="flex items-center gap-1 p-1 rounded-xl" style={{ background:"#18181b", border:"1px solid #27272a" }}>
-          {(["ALL","GET","POST","PUT","PATCH","DELETE"] as const).map(m => (
+          {(["ALL","GET","POST"] as const).map(m => (
             <button key={m} onClick={() => setFilterMethod(m)}
               className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
               style={{
@@ -280,259 +236,50 @@ function EndpointsTab({ endpoints }: { endpoints: any[] }) {
   );
 }
 
-// ─── API Keys Tab ─────────────────────────────────────────────────────────────
-function ApiKeysTab() {
-  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
-  const [keys, setKeys] = useState(API_KEYS);
-  const [newKeyName, setNewKeyName] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [showCreate, setShowCreate] = useState(false);
-
-  const toggleReveal = (id: string) => setRevealed(r => ({ ...r, [id]: !r[id] }));
-
-  const masked = (key: string) => key.slice(0, 14) + "•".repeat(28) + key.slice(-4);
-
-  const revokeKey = (id: string) => setKeys(k => k.map(x => x.id === id ? { ...x, active:false } : x));
-
-  const createKey = async () => {
-    if (!newKeyName.trim()) return;
-    setCreating(true);
-    await new Promise(r => setTimeout(r, 1200));
-    setKeys(k => [...k, {
-      id: `k${Date.now()}`, name: newKeyName,
-      key: `sk-forge-new-${Math.random().toString(36).slice(2,38)}`,
-      created: "Just now", lastUsed: "Never",
-      scopes: ["read"], active: true,
-    }]);
-    setCreating(false);
-    setNewKeyName("");
-    setShowCreate(false);
-  };
-
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-base font-bold text-zinc-100 mb-1" style={{ fontFamily:"'Syne',sans-serif" }}>API Keys</h3>
-          <p className="text-sm text-zinc-500" style={{ fontFamily:"'DM Sans',sans-serif" }}>
-            Keys grant programmatic access to your API. Treat them like passwords.
-          </p>
-        </div>
-        <motion.button onClick={() => setShowCreate(!showCreate)}
-          whileHover={{ scale:1.02 }} whileTap={{ scale:0.98 }}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white"
-          style={{ background:"linear-gradient(135deg,#7c3aed,#2563eb)", fontFamily:"'DM Sans',sans-serif" }}>
-          <Plus size={14}/> New Key
-        </motion.button>
-      </div>
-
-      {/* Create Key Form */}
-      <AnimatePresence>
-        {showCreate && (
-          <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }}
-            exit={{ opacity:0, height:0 }} transition={{ duration:0.25 }}
-            className="overflow-hidden">
-            <div className="p-5 rounded-2xl border" style={{ background:"#18181b", borderColor:"rgba(139,92,246,0.3)" }}>
-              <div className="flex items-center gap-3 mb-4">
-                <Key size={15} className="text-violet-400"/>
-                <h4 className="text-sm font-bold text-zinc-200" style={{ fontFamily:"'Syne',sans-serif" }}>Create New API Key</h4>
-              </div>
-              <div className="flex items-center gap-3">
-                <input value={newKeyName} onChange={e => setNewKeyName(e.target.value)}
-                  placeholder="Key name (e.g. Production v2)..."
-                  className="flex-1 px-4 py-2.5 rounded-xl outline-none text-sm text-zinc-200"
-                  style={{ background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.1)", fontFamily:"'DM Sans',sans-serif" }}
-                  onKeyDown={e => e.key === "Enter" && createKey()}/>
-                <motion.button onClick={createKey} disabled={!newKeyName.trim() || creating}
-                  whileHover={{ scale:1.02 }} whileTap={{ scale:0.98 }}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white"
-                  style={{ background: newKeyName.trim() ? "linear-gradient(135deg,#7c3aed,#2563eb)" : "rgba(255,255,255,0.05)",
-                    color: newKeyName.trim() ? "#fff" : "#3f3f46", fontFamily:"'DM Sans',sans-serif" }}>
-                  {creating ? <RefreshCw size={14} style={{ animation:"spin 1s linear infinite" }}/> : <Plus size={14}/>}
-                  {creating ? "Creating…" : "Create"}
-                </motion.button>
-                <button onClick={() => setShowCreate(false)} className="text-zinc-600 hover:text-zinc-300 transition-colors">
-                  <X size={16}/>
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Keys list */}
-      <div className="space-y-3">
-        {keys.map((k, i) => (
-          <motion.div key={k.id} initial={{ opacity:0, y:12 }} animate={{ opacity:1, y:0 }}
-            transition={{ duration:0.35, delay:i*0.08 }}
-            className="rounded-2xl border overflow-hidden"
-            style={{ background:"#18181b", borderColor: k.active ? "#27272a" : "rgba(239,68,68,0.15)" }}>
-            {/* Top row */}
-            <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor:"#27272a" }}>
-              <div className="flex items-center gap-3">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center`}
-                  style={{ background: k.active ? "rgba(139,92,246,0.15)" : "rgba(239,68,68,0.1)",
-                    border:`1px solid ${k.active ? "rgba(139,92,246,0.25)" : "rgba(239,68,68,0.2)"}` }}>
-                  <Key size={14} style={{ color: k.active ? "#a78bfa" : "#ef4444" }}/>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-zinc-100" style={{ fontFamily:"'Syne',sans-serif" }}>{k.name}</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full font-semibold"
-                      style={{
-                        background: k.active ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.1)",
-                        color: k.active ? "#10b981" : "#ef4444",
-                        border:`1px solid ${k.active ? "rgba(16,185,129,0.2)" : "rgba(239,68,68,0.2)"}`,
-                        fontFamily:"'JetBrains Mono',monospace",
-                      }}>
-                      {k.active ? "Active" : "Revoked"}
-                    </span>
-                  </div>
-                  <p className="text-xs mt-0.5" style={{ color:"#3f3f46", fontFamily:"'DM Sans',sans-serif" }}>
-                    Created {k.created} · Last used {k.lastUsed}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                {k.scopes.map(s => (
-                  <span key={s} className="text-xs px-2 py-0.5 rounded"
-                    style={{ background:"rgba(255,255,255,0.05)", color:"#71717a", border:"1px solid rgba(255,255,255,0.08)", fontFamily:"'JetBrains Mono',monospace" }}>
-                    {s}
-                  </span>
-                ))}
-                {k.active && (
-                  <button onClick={() => revokeKey(k.id)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors hover:bg-red-500/10"
-                    style={{ color:"#ef4444", border:"1px solid rgba(239,68,68,0.25)", fontFamily:"'DM Sans',sans-serif" }}>
-                    <Trash2 size={11}/> Revoke
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Key field */}
-            {k.active && (
-              <div className="flex items-center gap-3 px-5 py-3.5" style={{ background:"rgba(0,0,0,0.2)" }}>
-                <div className="flex-1 px-4 py-2.5 rounded-xl overflow-hidden"
-                  style={{ background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.07)" }}>
-                  <code className="text-xs select-all break-all"
-                    style={{ color: revealed[k.id] ? "#a3e635" : "#52525b", fontFamily:"'JetBrains Mono',monospace",
-                      filter: revealed[k.id] ? "none" : "blur(3px)", transition:"filter 0.2s, color 0.2s" }}>
-                    {revealed[k.id] ? k.key : masked(k.key)}
-                  </code>
-                </div>
-                <motion.button onClick={() => toggleReveal(k.id)} whileHover={{ scale:1.05 }} whileTap={{ scale:0.95 }}
-                  className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs transition-all"
-                  style={{ background:"rgba(255,255,255,0.05)", border:"1px solid rgba(255,255,255,0.08)", color:"#71717a", fontFamily:"'DM Sans',sans-serif" }}>
-                  {revealed[k.id] ? <EyeOff size={13}/> : <Eye size={13}/>}
-                  {revealed[k.id] ? "Hide" : "Reveal"}
-                </motion.button>
-                <CopyButton text={k.key}/>
-              </div>
-            )}
-          </motion.div>
-        ))}
-      </div>
-
-      {/* Security notice */}
-      <div className="flex items-start gap-3 p-4 rounded-xl"
-        style={{ background:"rgba(245,158,11,0.05)", border:"1px solid rgba(245,158,11,0.15)" }}>
-        <Shield size={15} className="text-amber-400 mt-0.5 flex-shrink-0"/>
-        <p className="text-xs text-zinc-500 leading-relaxed" style={{ fontFamily:"'DM Sans',sans-serif" }}>
-          <span className="text-amber-400 font-semibold">Security notice: </span>
-          API keys are shown in full only once, immediately after creation. Store them in an environment variable like <code className="text-amber-300" style={{ fontFamily:"'JetBrains Mono',monospace" }}>FORGE_API_KEY</code>. Never commit keys to source control.
-        </p>
-      </div>
-    </div>
-  );
-}
 
 // ─── Settings Tab ─────────────────────────────────────────────────────────────
-function SettingsTab() {
-  const [name,    setName]    = useState("Commerce API");
-  const [desc,    setDesc]    = useState("Full e-commerce backend with cart, orders, and Stripe webhooks.");
-  const [framework, setFramework] = useState("express");
-  const [saved,   setSaved]   = useState(false);
+function SettingsTab({ project }: { project: any }) {
   const [deleteModal, setDeleteModal] = useState(false);
   const [deleteInput,  setDeleteInput]  = useState("");
   const [deleting, setDeleting] = useState(false);
-
-  const handleSave = async () => {
-    setSaved(true);
-    await new Promise(r => setTimeout(r, 1400));
-    setSaved(false);
-  };
+  
+  const navigate = useNavigate(); // ADD THIS IMPORT AT THE TOP OF FILE IF MISSING
 
   const handleDelete = async () => {
-    if (deleteInput !== "Commerce API") return;
+    if (deleteInput !== project.name) return;
     setDeleting(true);
-    await new Promise(r => setTimeout(r, 2000));
-    setDeleteModal(false);
-    setDeleting(false);
-    setDeleteInput("");
+    
+    try {
+      // Hit the new backend route!
+      await apiClient.delete(`/mock/projects/${project._id}`);
+      
+      // Navigate back to the dashboard on success
+      navigate('/dashboard');
+    } catch (err) {
+      console.error("Failed to delete:", err);
+      alert("Failed to delete project.");
+      setDeleting(false);
+    }
   };
 
   return (
     <div className="space-y-8 max-w-2xl">
-      {/* General */}
+      {/* General (Stripped down to just show the read-only name for now) */}
       <div className="rounded-2xl border overflow-hidden" style={{ background:"#18181b", borderColor:"#27272a" }}>
         <div className="px-6 py-4 border-b" style={{ borderColor:"#27272a" }}>
           <h3 className="text-sm font-bold text-zinc-100" style={{ fontFamily:"'Syne',sans-serif" }}>General</h3>
-          <p className="text-xs mt-0.5 text-zinc-500" style={{ fontFamily:"'DM Sans',sans-serif" }}>Update your project information.</p>
         </div>
-        <div className="p-6 space-y-5">
-          {/* Name */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-widest mb-2"
-              style={{ color:"#52525b", fontFamily:"'JetBrains Mono',monospace" }}>Project Name</label>
-            <input value={name} onChange={e => setName(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl outline-none text-sm text-zinc-200 transition-all"
-              style={{ background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.09)", fontFamily:"'DM Sans',sans-serif" }}
-              onFocus={e => (e.target.style.borderColor = "rgba(139,92,246,0.5)")}
-              onBlur={e => (e.target.style.borderColor = "rgba(255,255,255,0.09)")}/>
-          </div>
-          {/* Description */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-widest mb-2"
-              style={{ color:"#52525b", fontFamily:"'JetBrains Mono',monospace" }}>Description</label>
-            <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={3}
-              className="w-full px-4 py-3 rounded-xl outline-none text-sm text-zinc-200 resize-none transition-all"
-              style={{ background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.09)", fontFamily:"'DM Sans',sans-serif" }}
-              onFocus={e => (e.target.style.borderColor = "rgba(139,92,246,0.5)")}
-              onBlur={e => (e.target.style.borderColor = "rgba(255,255,255,0.09)")}/>
-          </div>
-          {/* Framework */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-widest mb-2"
-              style={{ color:"#52525b", fontFamily:"'JetBrains Mono',monospace" }}>Export Framework</label>
-            <div className="relative">
-              <select value={framework} onChange={e => setFramework(e.target.value)}
-                className="w-full appearance-none px-4 py-3 rounded-xl outline-none text-sm text-zinc-200 pr-10 transition-all"
-                style={{ background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.09)", fontFamily:"'DM Sans',sans-serif" }}>
-                {["express","fastify","hono","nestjs"].map(f => (
-                  <option key={f} value={f} style={{ background:"#18181b" }}>{f.charAt(0).toUpperCase() + f.slice(1)}</option>
-                ))}
-              </select>
-              <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-600 pointer-events-none"/>
-            </div>
-          </div>
-          <motion.button onClick={handleSave}
-            whileHover={{ scale:1.02 }} whileTap={{ scale:0.98 }}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all"
-            style={{
-              background: saved ? "linear-gradient(135deg,#059669,#065f46)" : "linear-gradient(135deg,#7c3aed,#2563eb)",
-              fontFamily:"'DM Sans',sans-serif",
-              boxShadow: saved ? "0 0 16px rgba(5,150,105,0.25)" : "0 0 16px rgba(124,58,237,0.25)",
-            }}>
-            {saved ? <><Check size={14}/> Saved!</> : <><Save size={14}/> Save Changes</>}
-          </motion.button>
+        <div className="p-6">
+          <label className="block text-xs font-semibold uppercase tracking-widest mb-2"
+            style={{ color:"#52525b", fontFamily:"'JetBrains Mono',monospace" }}>Project Name</label>
+          <input value={project.name} disabled
+            className="w-full px-4 py-3 rounded-xl outline-none text-sm text-zinc-500"
+            style={{ background:"rgba(255,255,255,0.02)", border:"1px solid rgba(255,255,255,0.05)", fontFamily:"'DM Sans',sans-serif" }}/>
         </div>
       </div>
 
       {/* Danger Zone */}
-      <motion.div
-        initial={{ opacity:0, y:16 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.4, delay:0.2 }}
+      <motion.div initial={{ opacity:0, y:16 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.4, delay:0.2 }}
         className="rounded-2xl border overflow-hidden"
         style={{ background:"rgba(239,68,68,0.03)", borderColor:"rgba(239,68,68,0.25)" }}>
         <div className="flex items-center gap-3 px-6 py-4 border-b" style={{ borderColor:"rgba(239,68,68,0.15)" }}>
@@ -549,8 +296,7 @@ function SettingsTab() {
           <div>
             <p className="text-sm font-semibold text-zinc-200 mb-1" style={{ fontFamily:"'DM Sans',sans-serif" }}>Delete this project</p>
             <p className="text-xs text-zinc-500" style={{ fontFamily:"'DM Sans',sans-serif" }}>
-              Permanently deletes all endpoints, keys, analytics data, and mock server config.
-              <span className="text-red-400 font-semibold"> This cannot be undone.</span>
+              Permanently deletes all endpoints and mock server config.
             </p>
           </div>
           <motion.button onClick={() => setDeleteModal(true)}
@@ -575,23 +321,14 @@ function SettingsTab() {
               style={{ background:"#111113", borderColor:"rgba(239,68,68,0.4)", boxShadow:"0 24px 80px rgba(0,0,0,0.7)" }}
               onClick={e => e.stopPropagation()}>
               <div className="p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-                    style={{ background:"rgba(239,68,68,0.15)", border:"1px solid rgba(239,68,68,0.3)" }}>
-                    <AlertTriangle size={18} className="text-red-400"/>
-                  </div>
-                  <div>
-                    <h3 className="text-base font-black text-zinc-100" style={{ fontFamily:"'Syne',sans-serif" }}>Delete Project</h3>
-                    <p className="text-xs text-zinc-500" style={{ fontFamily:"'DM Sans',sans-serif" }}>This action is permanent</p>
-                  </div>
-                </div>
+                <h3 className="text-base font-black text-zinc-100 mb-4" style={{ fontFamily:"'Syne',sans-serif" }}>Delete Project</h3>
                 <p className="text-sm text-zinc-400 mb-5 leading-relaxed" style={{ fontFamily:"'DM Sans',sans-serif" }}>
-                  To confirm, type <span className="text-red-300 font-semibold" style={{ fontFamily:"'JetBrains Mono',monospace" }}>Commerce API</span> below.
+                  To confirm, type <span className="text-red-300 font-semibold">{project.name}</span> below.
                 </p>
                 <input value={deleteInput} onChange={e => setDeleteInput(e.target.value)}
-                  placeholder="Commerce API"
+                  placeholder={project.name}
                   className="w-full px-4 py-3 rounded-xl outline-none text-sm text-zinc-200 mb-4"
-                  style={{ background:"rgba(255,255,255,0.04)", border:`1px solid ${deleteInput === "Commerce API" ? "rgba(239,68,68,0.5)" : "rgba(255,255,255,0.09)"}`, fontFamily:"'JetBrains Mono',monospace" }}/>
+                  style={{ background:"rgba(255,255,255,0.04)", border:`1px solid ${deleteInput === project.name ? "rgba(239,68,68,0.5)" : "rgba(255,255,255,0.09)"}` }}/>
                 <div className="flex items-center gap-3">
                   <button onClick={() => { setDeleteModal(false); setDeleteInput(""); }}
                     className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-zinc-400 hover:text-zinc-200 transition-colors border border-white/[0.08]"
@@ -599,16 +336,13 @@ function SettingsTab() {
                     Cancel
                   </button>
                   <motion.button onClick={handleDelete}
-                    disabled={deleteInput !== "Commerce API" || deleting}
-                    whileHover={deleteInput === "Commerce API" && !deleting ? { scale:1.02 } : {}}
-                    whileTap={deleteInput === "Commerce API" && !deleting ? { scale:0.98 } : {}}
+                    disabled={deleteInput !== project.name || deleting}
                     className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all"
                     style={{
-                      background: deleteInput === "Commerce API" && !deleting ? "rgba(239,68,68,0.9)" : "rgba(239,68,68,0.15)",
-                      color: deleteInput === "Commerce API" ? "#fff" : "#71717a",
-                      fontFamily:"'DM Sans',sans-serif",
+                      background: deleteInput === project.name && !deleting ? "rgba(239,68,68,0.9)" : "rgba(239,68,68,0.15)",
+                      color: deleteInput === project.name ? "#fff" : "#71717a",
                     }}>
-                    {deleting ? <><RefreshCw size={14} style={{ animation:"spin 1s linear infinite" }}/> Deleting…</> : <><Trash2 size={14}/> Delete Forever</>}
+                    {deleting ? "Deleting…" : "Delete Forever"}
                   </motion.button>
                 </div>
               </div>
@@ -639,7 +373,6 @@ export default function ProjectDetailPage() {
   const tabs: { id:Tab; label:string; icon:React.ElementType }[] = [
     { id:"overview",  label:"Overview",  icon:Globe  },
     { id:"endpoints", label:"Endpoints", icon:Layers },
-    { id:"apikeys",   label:"API Keys",  icon:Key    },
     { id:"settings",  label:"Settings",  icon:Settings },
   ];
 
@@ -731,12 +464,12 @@ export default function ProjectDetailPage() {
           <AnimatePresence mode="wait">
             <motion.div key={tab} initial={{ opacity:0, y:10 }} animate={{ opacity:1, y:0 }}
               exit={{ opacity:0, y:-6 }} transition={{ duration:0.22 }}>
-              {tab === "overview"  && <OverviewTab/>}
               
+              {/* PASS THE PROPS TO YOUR CLEANED UP TABS */}
+              {tab === "overview"  && <OverviewTab project={project} endpoints={endpoints} />}
               {tab === "endpoints" && <EndpointsTab endpoints={endpoints} />} 
+              {tab === "settings"  && <SettingsTab project={project} />}
               
-              {tab === "apikeys"   && <ApiKeysTab/>}
-              {tab === "settings"  && <SettingsTab/>}
             </motion.div>
           </AnimatePresence>
         </div>

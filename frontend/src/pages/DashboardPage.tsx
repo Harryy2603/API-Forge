@@ -1,14 +1,34 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '../api/axios';
-import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiClient } from "../api/axios";
+import { useNavigate } from "react-router-dom";
+import { useAuthStore } from "../store/authStore";
 import {
-  Zap, LayoutDashboard, Hammer, Settings, LogOut,
-  Search, Bell, ChevronDown, Plus, Globe, Calendar,
-  ArrowRight, Layers, MoreHorizontal, Star, Trash2,
-  Copy, ExternalLink, TrendingUp, Clock, Activity,
-  Sparkles, X, Command
+  Zap,
+  LayoutDashboard,
+  Hammer,
+  Settings,
+  LogOut,
+  Search,
+  Bell,
+  ChevronDown,
+  Plus,
+  Globe,
+  Calendar,
+  ArrowRight,
+  Layers,
+  MoreHorizontal,
+  Star,
+  Trash2,
+  Copy,
+  ExternalLink,
+  TrendingUp,
+  Clock,
+  Activity,
+  Sparkles,
+  X,
+  Command,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -24,40 +44,37 @@ interface Project {
   starred: boolean;
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-const MOCK_PROJECTS: Project[] = [
-  {
-    id: "1", name: "Commerce API", description: "Full e-commerce backend with cart, orders, and Stripe webhooks.",
-    endpoints: 24, status: "live", createdAt: "May 1, 2025", requests: "1.2M", lang: "TypeScript", starred: true,
-  },
-  {
-    id: "2", name: "Auth Service", description: "JWT + OAuth2 authentication microservice with refresh token rotation.",
-    endpoints: 9, status: "live", createdAt: "Apr 18, 2025", requests: "840K", lang: "Hono", starred: false,
-  },
-  {
-    id: "3", name: "Blog Platform", description: "Headless CMS-style API for posts, tags, authors, and media uploads.",
-    endpoints: 16, status: "draft", createdAt: "Apr 10, 2025", requests: "—", lang: "Express", starred: false,
-  },
-  {
-    id: "4", name: "Analytics Ingestor", description: "High-throughput event ingestion pipeline with Kafka integration.",
-    endpoints: 6, status: "building", createdAt: "May 3, 2025", requests: "—", lang: "Fastify", starred: true,
-  },
-  {
-    id: "5", name: "Notification Hub", description: "Multi-channel notification service: email, SMS, and push.",
-    endpoints: 11, status: "live", createdAt: "Mar 28, 2025", requests: "310K", lang: "NestJS", starred: false,
-  },
-];
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const statusConfig = {
-  live:     { label: "Live",     dot: "#10b981", bg: "rgba(16,185,129,0.1)",  border: "rgba(16,185,129,0.25)", text: "#10b981" },
-  draft:    { label: "Draft",    dot: "#f59e0b", bg: "rgba(245,158,11,0.1)",  border: "rgba(245,158,11,0.25)", text: "#f59e0b" },
-  building: { label: "Building", dot: "#60a5fa", bg: "rgba(96,165,250,0.1)",  border: "rgba(96,165,250,0.25)", text: "#60a5fa" },
+  live: {
+    label: "Live",
+    dot: "#10b981",
+    bg: "rgba(16,185,129,0.1)",
+    border: "rgba(16,185,129,0.25)",
+    text: "#10b981",
+  },
+  draft: {
+    label: "Draft",
+    dot: "#f59e0b",
+    bg: "rgba(245,158,11,0.1)",
+    border: "rgba(245,158,11,0.25)",
+    text: "#f59e0b",
+  },
+  building: {
+    label: "Building",
+    dot: "#60a5fa",
+    bg: "rgba(96,165,250,0.1)",
+    border: "rgba(96,165,250,0.25)",
+    text: "#60a5fa",
+  },
 };
 
 const langColors: Record<string, string> = {
-  TypeScript: "#3b82f6", Hono: "#f97316", Express: "#10b981",
-  Fastify: "#a78bfa", NestJS: "#e11d48",
+  TypeScript: "#3b82f6",
+  Hono: "#f97316",
+  Express: "#10b981",
+  Fastify: "#a78bfa",
+  NestJS: "#e11d48",
 };
 
 // ─── Global Styles ─────────────────────────────────────────────────────────────
@@ -79,116 +96,139 @@ function GlobalStyles() {
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 const NAV = [
-  { icon: LayoutDashboard, label: "Dashboard",  id: "dashboard" },
-  { icon: Hammer,          label: "The Forge",  id: "forge"     },
-  { icon: Activity,        label: "Analytics",  id: "analytics" },
-  { icon: Settings,        label: "Settings",   id: "settings"  },
+  {
+    icon: LayoutDashboard,
+    label: "Dashboard",
+    id: "dashboard",
+    path: "/dashboard",
+  },
+  { icon: Hammer, label: "The Forge", id: "forge", path: "/forge" },
+  { icon: Activity, label: "Analytics", id: "analytics", path: "/analytics" },
+  { icon: Settings, label: "Settings", id: "settings", path: "/settings" },
 ];
 
-function Sidebar({ active, setActive }: { active: string; setActive: (v: string) => void }) {
+function Sidebar({
+  active,
+  setActive,
+  projects,
+  onLogout,
+  navigate,
+}: {
+  active: string;
+  setActive: (v: string) => void;
+  projects: any[];
+  onLogout: () => void;
+  navigate: any;
+}) {
   return (
     <aside
       className="fixed left-0 top-0 bottom-0 flex flex-col z-30"
-      style={{ width: 250, background: "#0c0c0f", borderRight: "1px solid rgba(255,255,255,0.05)" }}
+      style={{
+        width: 250,
+        background: "#0c0c0f",
+        borderRight: "1px solid rgba(255,255,255,0.05)",
+      }}
     >
       {/* Logo */}
-      <div className="flex items-center gap-3 px-5 h-16 border-b" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
+      <div
+        className="flex items-center gap-3 px-5 h-16 border-b"
+        style={{ borderColor: "rgba(255,255,255,0.05)" }}
+      >
         <div className="relative">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-blue-600 flex items-center justify-center">
             <Zap size={15} className="text-white" />
           </div>
-          <div className="absolute inset-0 rounded-lg bg-violet-500/30 blur-md -z-10" />
         </div>
-        <span className="text-white font-black text-base tracking-tight" style={{ fontFamily: "'Syne', sans-serif" }}>
+        <span
+          className="text-white font-black text-base tracking-tight"
+          style={{ fontFamily: "'Syne', sans-serif" }}
+        >
           API Forge
         </span>
       </div>
 
       {/* Nav links */}
       <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-        <p className="text-zinc-600 text-xs font-semibold tracking-widest uppercase px-3 mb-3"
-          style={{ fontFamily: "'DM Mono', monospace" }}>
+        <p
+          className="text-zinc-600 text-xs font-semibold tracking-widest uppercase px-3 mb-3"
+          style={{ fontFamily: "'DM Mono', monospace" }}
+        >
           Navigation
         </p>
-        {NAV.map(({ icon: Icon, label, id }) => {
+        {NAV.map(({ icon: Icon, label, id, path }) => {
           const isActive = active === id;
           return (
             <motion.button
               key={id}
-              onClick={() => setActive(id)}
+              onClick={() => {
+                setActive(id);
+                navigate(path);
+              }}
               whileHover={{ x: 2 }}
-              transition={{ duration: 0.15 }}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 relative group"
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all relative group"
               style={{
                 fontFamily: "'DM Sans', sans-serif",
                 background: isActive ? "rgba(124,58,237,0.15)" : "transparent",
                 color: isActive ? "#a78bfa" : "#52525b",
               }}
             >
-              {isActive && (
-                <motion.div
-                  layoutId="activeNav"
-                  className="absolute inset-0 rounded-lg"
-                  style={{ background: "rgba(124,58,237,0.12)", border: "1px solid rgba(139,92,246,0.2)" }}
-                  transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                />
-              )}
-              {!isActive && (
-                <div className="absolute inset-0 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                  style={{ background: "rgba(255,255,255,0.03)" }} />
-              )}
               <Icon size={16} className="relative z-10 flex-shrink-0" />
               <span className="relative z-10">{label}</span>
-              {isActive && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-full bg-violet-500" />}
             </motion.button>
           );
         })}
 
         {/* Divider */}
-        <div className="my-4 h-px mx-3" style={{ background: "rgba(255,255,255,0.05)" }} />
+        <div
+          className="my-4 h-px mx-3"
+          style={{ background: "rgba(255,255,255,0.05)" }}
+        />
 
-        <p className="text-zinc-600 text-xs font-semibold tracking-widest uppercase px-3 mb-3"
-          style={{ fontFamily: "'DM Mono', monospace" }}>
+        {/* Real Recent Projects */}
+        <p
+          className="text-zinc-600 text-xs font-semibold tracking-widest uppercase px-3 mb-3"
+          style={{ fontFamily: "'DM Mono', monospace" }}
+        >
           Recent
         </p>
-        {MOCK_PROJECTS.slice(0, 3).map((p) => (
+        {projects.slice(0, 3).map((p) => (
           <button
             key={p.id}
+            onClick={() => navigate(`/project/${p.id}`)}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all duration-200 hover:bg-white/[0.03] group"
             style={{ color: "#3f3f46", fontFamily: "'DM Sans', sans-serif" }}
           >
-            <div className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-              style={{ background: statusConfig[p.status].dot }} />
-            <span className="truncate group-hover:text-zinc-300 transition-colors">{p.name}</span>
+            <div
+              className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+              style={{
+                background:
+                  statusConfig[p.status as keyof typeof statusConfig].dot,
+              }}
+            />
+            <span className="truncate group-hover:text-zinc-300 transition-colors">
+              {p.name}
+            </span>
           </button>
         ))}
       </nav>
 
-      {/* Bottom: usage + logout */}
-      <div className="px-4 py-4 border-t space-y-3" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
-        {/* Usage bar */}
-        <div className="p-3 rounded-xl" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-zinc-500 text-xs" style={{ fontFamily: "'DM Sans', sans-serif" }}>Requests this month</span>
-            <span className="text-zinc-400 text-xs font-semibold" style={{ fontFamily: "'DM Mono', monospace" }}>2.3M / 5M</span>
-          </div>
-          <div className="h-1 rounded-full bg-white/[0.07] overflow-hidden">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: "46%" }}
-              transition={{ duration: 1.2, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
-              className="h-full rounded-full"
-              style={{ background: "linear-gradient(90deg, #7c3aed, #3b82f6)" }}
-            />
-          </div>
-        </div>
-
+      {/* Bottom: logout */}
+      <div
+        className="px-4 py-4 border-t space-y-3"
+        style={{ borderColor: "rgba(255,255,255,0.05)" }}
+      >
         <button
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 hover:bg-red-500/10 group"
+          onClick={onLogout}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all hover:bg-red-500/10 group"
           style={{ color: "#3f3f46", fontFamily: "'DM Sans', sans-serif" }}
         >
-          <LogOut size={16} className="group-hover:text-red-400 transition-colors" />
-          <span className="group-hover:text-red-400 transition-colors">Log out</span>
+          <LogOut
+            size={16}
+            className="group-hover:text-red-400 transition-colors"
+          />
+          <span className="group-hover:text-red-400 transition-colors">
+            Log out
+          </span>
         </button>
       </div>
     </aside>
@@ -196,10 +236,13 @@ function Sidebar({ active, setActive }: { active: string; setActive: (v: string)
 }
 
 // ─── Top Bar ──────────────────────────────────────────────────────────────────
-function TopBar({ onNew, searchOpen, setSearchOpen }: {
-  onNew: () => void;
-  searchOpen: boolean;
-  setSearchOpen: (v: boolean) => void;
+function TopBar({ onNew, searchOpen, setSearchOpen, onLogout, userName, userInitials }: { 
+  onNew: () => void; 
+  searchOpen: boolean; 
+  setSearchOpen: (v: boolean) => void; 
+  onLogout: () => void;
+  userName: string; // <-- ADD THIS
+  userInitials: string; // <-- ADD THIS
 }) {
   const [dropOpen, setDropOpen] = useState(false);
 
@@ -230,8 +273,15 @@ function TopBar({ onNew, searchOpen, setSearchOpen }: {
         <Search size={14} />
         <span>Search projects...</span>
         <div className="ml-auto flex items-center gap-1">
-          <kbd className="px-1.5 py-0.5 rounded text-xs"
-            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", fontFamily: "'DM Mono', monospace", color: "#3f3f46" }}>
+          <kbd
+            className="px-1.5 py-0.5 rounded text-xs"
+            style={{
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.1)",
+              fontFamily: "'DM Mono', monospace",
+              color: "#3f3f46",
+            }}
+          >
             ⌘K
           </kbd>
         </div>
@@ -246,19 +296,24 @@ function TopBar({ onNew, searchOpen, setSearchOpen }: {
           className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold text-white relative overflow-hidden group"
           style={{
             background: "linear-gradient(135deg, #7c3aed, #2563eb)",
-            boxShadow: "0 0 16px rgba(124,58,237,0.3), 0 4px 8px rgba(0,0,0,0.3)",
+            boxShadow:
+              "0 0 16px rgba(124,58,237,0.3), 0 4px 8px rgba(0,0,0,0.3)",
             fontFamily: "'DM Sans', sans-serif",
           }}
         >
-          <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity"
-            style={{ background: "linear-gradient(135deg, #6d28d9, #1d4ed8)" }} />
+          <div
+            className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity"
+            style={{ background: "linear-gradient(135deg, #6d28d9, #1d4ed8)" }}
+          />
           <Plus size={15} className="relative z-10" />
           <span className="relative z-10">Generate API</span>
         </motion.button>
 
         {/* Bell */}
-        <button className="relative w-9 h-9 flex items-center justify-center rounded-xl transition-colors hover:bg-white/[0.05]"
-          style={{ border: "1px solid rgba(255,255,255,0.07)" }}>
+        <button
+          className="relative w-9 h-9 flex items-center justify-center rounded-xl transition-colors hover:bg-white/[0.05]"
+          style={{ border: "1px solid rgba(255,255,255,0.07)" }}
+        >
           <Bell size={16} className="text-zinc-500" />
           <div className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-violet-500" />
         </button>
@@ -272,10 +327,10 @@ function TopBar({ onNew, searchOpen, setSearchOpen }: {
           >
             <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-violet-400 to-blue-500 flex items-center justify-center text-white text-xs font-bold"
               style={{ fontFamily: "'Syne', sans-serif" }}>
-              JD
+              {userInitials} {/* <-- USE INITIALS HERE */}
             </div>
             <span className="text-zinc-300 text-sm font-medium hidden sm:block" style={{ fontFamily: "'DM Sans', sans-serif" }}>
-              Jamie D.
+              {userName} {/* <-- USE NAME HERE */}
             </span>
             <ChevronDown size={13} className="text-zinc-600" />
           </button>
@@ -299,15 +354,25 @@ function TopBar({ onNew, searchOpen, setSearchOpen }: {
                   { icon: Star, label: "Upgrade to Pro" },
                   { icon: LogOut, label: "Log out", danger: true },
                 ].map(({ icon: Icon, label, danger }) => (
-                  <button key={label}
-                    onClick={() => setDropOpen(false)}
+                  <button
+                    key={label}
+                    onClick={() => {
+                      setDropOpen(false);
+                      if (label === "Log out") onLogout();
+                    }}
                     className="w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-colors"
                     style={{
                       color: danger ? "#ef4444" : "#71717a",
                       fontFamily: "'DM Sans', sans-serif",
                     }}
-                    onMouseEnter={e => (e.currentTarget.style.background = danger ? "rgba(239,68,68,0.08)" : "rgba(255,255,255,0.04)")}
-                    onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.background = danger
+                        ? "rgba(239,68,68,0.08)"
+                        : "rgba(255,255,255,0.04)")
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.background = "transparent")
+                    }
                   >
                     <Icon size={14} />
                     {label}
@@ -323,24 +388,40 @@ function TopBar({ onNew, searchOpen, setSearchOpen }: {
 }
 
 // ─── Search Modal ─────────────────────────────────────────────────────────────
-function SearchModal({ open, onClose, projects }: { open: boolean; onClose: () => void; projects: Project[] }) {
+function SearchModal({
+  open,
+  onClose,
+  projects,
+}: {
+  open: boolean;
+  onClose: () => void;
+  projects: Project[];
+}) {
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (open) { setQ(""); setTimeout(() => inputRef.current?.focus(), 50); }
+    if (open) {
+      setQ("");
+      setTimeout(() => inputRef.current?.focus(), 50);
+    }
   }, [open]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") { e.preventDefault(); if (!open) onClose(); }
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        if (!open) onClose();
+      }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [open, onClose]);
 
-  const results = q ? projects.filter(p => p.name.toLowerCase().includes(q.toLowerCase())) : projects;
+  const results = q
+    ? projects.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()))
+    : projects;
 
   return (
     <AnimatePresence>
@@ -360,21 +441,31 @@ function SearchModal({ open, onClose, projects }: { open: boolean; onClose: () =
             exit={{ opacity: 0, y: -16, scale: 0.97 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="w-full max-w-xl rounded-2xl overflow-hidden"
-            style={{ background: "#111113", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 24px 80px rgba(0,0,0,0.7)" }}
-            onClick={e => e.stopPropagation()}
+            style={{
+              background: "#111113",
+              border: "1px solid rgba(255,255,255,0.1)",
+              boxShadow: "0 24px 80px rgba(0,0,0,0.7)",
+            }}
+            onClick={(e) => e.stopPropagation()}
           >
             {/* Search input */}
-            <div className="flex items-center gap-3 px-5 py-4 border-b" style={{ borderColor: "rgba(255,255,255,0.07)" }}>
+            <div
+              className="flex items-center gap-3 px-5 py-4 border-b"
+              style={{ borderColor: "rgba(255,255,255,0.07)" }}
+            >
               <Search size={16} className="text-zinc-600 flex-shrink-0" />
               <input
                 ref={inputRef}
                 value={q}
-                onChange={e => setQ(e.target.value)}
+                onChange={(e) => setQ(e.target.value)}
                 placeholder="Search projects..."
                 className="flex-1 bg-transparent text-white text-sm outline-none placeholder-zinc-600"
                 style={{ fontFamily: "'DM Sans', sans-serif" }}
               />
-              <button onClick={onClose} className="text-zinc-600 hover:text-zinc-300 transition-colors">
+              <button
+                onClick={onClose}
+                className="text-zinc-600 hover:text-zinc-300 transition-colors"
+              >
                 <X size={16} />
               </button>
             </div>
@@ -386,15 +477,33 @@ function SearchModal({ open, onClose, projects }: { open: boolean; onClose: () =
                   className="w-full flex items-center gap-4 px-5 py-3 hover:bg-white/[0.04] transition-colors text-left"
                   onClick={onClose}
                 >
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                    style={{ background: `${langColors[p.lang]}20`, border: `1px solid ${langColors[p.lang]}30` }}>
+                  <div
+                    className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                    style={{
+                      background: `${langColors[p.lang]}20`,
+                      border: `1px solid ${langColors[p.lang]}30`,
+                    }}
+                  >
                     <Globe size={14} style={{ color: langColors[p.lang] }} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-white text-sm font-medium truncate" style={{ fontFamily: "'DM Sans', sans-serif" }}>{p.name}</p>
-                    <p className="text-zinc-600 text-xs truncate" style={{ fontFamily: "'DM Mono', monospace" }}>{p.endpoints} endpoints · {p.lang}</p>
+                    <p
+                      className="text-white text-sm font-medium truncate"
+                      style={{ fontFamily: "'DM Sans', sans-serif" }}
+                    >
+                      {p.name}
+                    </p>
+                    <p
+                      className="text-zinc-600 text-xs truncate"
+                      style={{ fontFamily: "'DM Mono', monospace" }}
+                    >
+                      {p.endpoints} endpoints · {p.lang}
+                    </p>
                   </div>
-                  <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: statusConfig[p.status].dot }} />
+                  <div
+                    className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                    style={{ background: statusConfig[p.status].dot }}
+                  />
                 </button>
               ))}
             </div>
@@ -406,7 +515,13 @@ function SearchModal({ open, onClose, projects }: { open: boolean; onClose: () =
 }
 
 // ─── Project Card ─────────────────────────────────────────────────────────────
-function ProjectCard({ project, onDelete }: { project: Project; onDelete: (id: string) => void }) {
+function ProjectCard({
+  project,
+  onDelete,
+}: {
+  project: Project;
+  onDelete: (id: string) => void;
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const st = statusConfig[project.status];
 
@@ -424,12 +539,15 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: (id: s
         border: "1px solid rgba(255,255,255,0.07)",
         transition: "border-color 0.25s, box-shadow 0.25s",
       }}
-      onMouseEnter={e => {
-        (e.currentTarget as HTMLElement).style.borderColor = `${langColors[project.lang]}40`;
-        (e.currentTarget as HTMLElement).style.boxShadow = `0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px ${langColors[project.lang]}20`;
+      onMouseEnter={(e) => {
+        (e.currentTarget as HTMLElement).style.borderColor =
+          `${langColors[project.lang]}40`;
+        (e.currentTarget as HTMLElement).style.boxShadow =
+          `0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px ${langColors[project.lang]}20`;
       }}
-      onMouseLeave={e => {
-        (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.07)";
+      onMouseLeave={(e) => {
+        (e.currentTarget as HTMLElement).style.borderColor =
+          "rgba(255,255,255,0.07)";
         (e.currentTarget as HTMLElement).style.boxShadow = "none";
       }}
     >
@@ -437,8 +555,13 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: (id: s
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           {/* Lang icon */}
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 relative"
-            style={{ background: `${langColors[project.lang]}15`, border: `1px solid ${langColors[project.lang]}25` }}>
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 relative"
+            style={{
+              background: `${langColors[project.lang]}15`,
+              border: `1px solid ${langColors[project.lang]}25`,
+            }}
+          >
             <Globe size={18} style={{ color: langColors[project.lang] }} />
             {project.starred && (
               <div className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-amber-400 flex items-center justify-center">
@@ -447,10 +570,19 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: (id: s
             )}
           </div>
           <div className="min-w-0">
-            <h3 className="text-white font-bold text-base truncate leading-tight" style={{ fontFamily: "'Syne', sans-serif" }}>
+            <h3
+              className="text-white font-bold text-base truncate leading-tight"
+              style={{ fontFamily: "'Syne', sans-serif" }}
+            >
               {project.name}
             </h3>
-            <p className="text-xs font-medium" style={{ color: langColors[project.lang], fontFamily: "'DM Mono', monospace" }}>
+            <p
+              className="text-xs font-medium"
+              style={{
+                color: langColors[project.lang],
+                fontFamily: "'DM Mono', monospace",
+              }}
+            >
               {project.lang}
             </p>
           </div>
@@ -458,12 +590,23 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: (id: s
 
         {/* Status + menu */}
         <div className="flex items-center gap-2 flex-shrink-0">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
-            style={{ background: st.bg, border: `1px solid ${st.border}`, color: st.text, fontFamily: "'DM Mono', monospace" }}>
-            <div className="w-1.5 h-1.5 rounded-full"
+          <div
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
+            style={{
+              background: st.bg,
+              border: `1px solid ${st.border}`,
+              color: st.text,
+              fontFamily: "'DM Mono', monospace",
+            }}
+          >
+            <div
+              className="w-1.5 h-1.5 rounded-full"
               style={{
                 background: st.dot,
-                animation: project.status === "live" ? "pulse-dot 2s ease-in-out infinite" : "none"
+                animation:
+                  project.status === "live"
+                    ? "pulse-dot 2s ease-in-out infinite"
+                    : "none",
               }}
             />
             {st.label}
@@ -472,7 +615,10 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: (id: s
           {/* Three-dot menu */}
           <div className="relative">
             <button
-              onClick={(e) => { e.stopPropagation(); setMenuOpen(!menuOpen); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMenuOpen(!menuOpen);
+              }}
               className="w-7 h-7 flex items-center justify-center rounded-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white/[0.08]"
               style={{ color: "#52525b" }}
             >
@@ -486,22 +632,39 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: (id: s
                   exit={{ opacity: 0, scale: 0.94, y: 4 }}
                   transition={{ duration: 0.14 }}
                   className="absolute right-0 top-full mt-1 w-40 rounded-xl overflow-hidden z-20"
-                  style={{ background: "#111113", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 12px 32px rgba(0,0,0,0.6)" }}
-                  onClick={e => e.stopPropagation()}
+                  style={{
+                    background: "#111113",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                    boxShadow: "0 12px 32px rgba(0,0,0,0.6)",
+                  }}
+                  onClick={(e) => e.stopPropagation()}
                 >
                   {[
                     { icon: ExternalLink, label: "Open" },
-                    // { icon: Copy, label: "Duplicate" },
-                    // { icon: Star, label: "Star" },
                     { icon: Trash2, label: "Delete", danger: true },
                   ].map(({ icon: Icon, label, danger }) => (
                     <button
                       key={label}
                       className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs transition-colors"
-                      style={{ color: danger ? "#ef4444" : "#71717a", fontFamily: "'DM Sans', sans-serif" }}
-                      onMouseEnter={e => (e.currentTarget.style.background = danger ? "rgba(239,68,68,0.08)" : "rgba(255,255,255,0.04)")}
-                      onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
-                      onClick={() => { if (danger) onDelete(project.id); setMenuOpen(false); }}
+                      style={{
+                        color: danger ? "#ef4444" : "#71717a",
+                        fontFamily: "'DM Sans', sans-serif",
+                      }}
+                      onMouseEnter={(e) =>
+                        (e.currentTarget.style.background = danger
+                          ? "rgba(239,68,68,0.08)"
+                          : "rgba(255,255,255,0.04)")
+                      }
+                      onMouseLeave={(e) =>
+                        (e.currentTarget.style.background = "transparent")
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMenuOpen(false);
+                        if (danger) onDelete(project.id);
+                        if (label === "Open")
+                          window.location.href = `/project/${project.id}`;
+                      }}
                     >
                       <Icon size={13} />
                       {label}
@@ -515,14 +678,18 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: (id: s
       </div>
 
       {/* Description */}
-      <p className="text-zinc-500 text-sm leading-relaxed line-clamp-2 flex-1"
-        style={{ fontFamily: "'DM Sans', sans-serif" }}>
+      <p
+        className="text-zinc-500 text-sm leading-relaxed line-clamp-2 flex-1"
+        style={{ fontFamily: "'DM Sans', sans-serif" }}
+      >
         {project.description}
       </p>
 
       {/* Meta row */}
-      <div className="flex items-center gap-4 text-xs"
-        style={{ color: "#3f3f46", fontFamily: "'DM Mono', monospace" }}>
+      <div
+        className="flex items-center gap-4 text-xs"
+        style={{ color: "#3f3f46", fontFamily: "'DM Mono', monospace" }}
+      >
         <div className="flex items-center gap-1.5">
           <Layers size={11} />
           <span>{project.endpoints} endpoints</span>
@@ -540,14 +707,19 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: (id: s
       </div>
 
       {/* Bottom: manage button */}
-      <div className="pt-1 border-t" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
+      <div
+        className="pt-1 border-t"
+        style={{ borderColor: "rgba(255,255,255,0.05)" }}
+      >
         <motion.button
-          onClick={() => window.location.href = `/project/${project.id}`}
+          onClick={() => (window.location.href = `/project/${project.id}`)}
           whileHover={{ x: 3 }}
           className="flex items-center gap-1.5 text-xs font-semibold transition-colors"
           style={{ color: "#52525b", fontFamily: "'DM Sans', sans-serif" }}
-          onMouseEnter={e => (e.currentTarget.style.color = langColors[project.lang])}
-          onMouseLeave={e => (e.currentTarget.style.color = "#52525b")}
+          onMouseEnter={(e) =>
+            (e.currentTarget.style.color = langColors[project.lang])
+          }
+          onMouseLeave={(e) => (e.currentTarget.style.color = "#52525b")}
         >
           <span>Manage project</span>
           <ArrowRight size={12} />
@@ -571,7 +743,8 @@ function EmptyState({ onNew }: { onNew: () => void }) {
         className="relative flex flex-col items-center justify-center w-full max-w-lg py-20 px-8 rounded-3xl mb-8"
         style={{
           border: "2px dashed rgba(124,58,237,0.3)",
-          background: "radial-gradient(ellipse 80% 60% at 50% 50%, rgba(109,40,217,0.06) 0%, transparent 70%)",
+          background:
+            "radial-gradient(ellipse 80% 60% at 50% 50%, rgba(109,40,217,0.06) 0%, transparent 70%)",
         }}
       >
         {/* Animated icon */}
@@ -582,8 +755,13 @@ function EmptyState({ onNew }: { onNew: () => void }) {
             className="absolute inset-0 rounded-full"
             style={{ border: "1px dashed rgba(139,92,246,0.3)", scale: 1.4 }}
           />
-          <div className="w-20 h-20 rounded-2xl flex items-center justify-center relative"
-            style={{ background: "rgba(124,58,237,0.15)", border: "1px solid rgba(139,92,246,0.25)" }}>
+          <div
+            className="w-20 h-20 rounded-2xl flex items-center justify-center relative"
+            style={{
+              background: "rgba(124,58,237,0.15)",
+              border: "1px solid rgba(139,92,246,0.25)",
+            }}
+          >
             <Hammer size={32} className="text-violet-400" />
             <div className="absolute -top-1 -right-1">
               <Sparkles size={14} className="text-amber-400" />
@@ -591,12 +769,18 @@ function EmptyState({ onNew }: { onNew: () => void }) {
           </div>
         </div>
 
-        <h3 className="text-white text-2xl font-black mb-2" style={{ fontFamily: "'Syne', sans-serif" }}>
+        <h3
+          className="text-white text-2xl font-black mb-2"
+          style={{ fontFamily: "'Syne', sans-serif" }}
+        >
           Your forge is empty.
         </h3>
-        <p className="text-zinc-500 text-sm leading-relaxed max-w-xs mb-8"
-          style={{ fontFamily: "'DM Sans', sans-serif" }}>
-          Describe your API in plain English and watch it come to life in seconds.
+        <p
+          className="text-zinc-500 text-sm leading-relaxed max-w-xs mb-8"
+          style={{ fontFamily: "'DM Sans', sans-serif" }}
+        >
+          Describe your API in plain English and watch it come to life in
+          seconds.
         </p>
 
         <motion.button
@@ -606,7 +790,8 @@ function EmptyState({ onNew }: { onNew: () => void }) {
           className="flex items-center gap-2.5 px-7 py-3.5 rounded-xl text-white font-bold text-sm relative overflow-hidden"
           style={{
             background: "linear-gradient(135deg, #7c3aed, #2563eb)",
-            boxShadow: "0 0 24px rgba(124,58,237,0.4), 0 4px 12px rgba(0,0,0,0.3)",
+            boxShadow:
+              "0 0 24px rgba(124,58,237,0.4), 0 4px 12px rgba(0,0,0,0.3)",
             fontFamily: "'DM Sans', sans-serif",
           }}
         >
@@ -616,7 +801,10 @@ function EmptyState({ onNew }: { onNew: () => void }) {
         </motion.button>
       </div>
 
-      <p className="text-zinc-700 text-xs" style={{ fontFamily: "'DM Mono', monospace" }}>
+      <p
+        className="text-zinc-700 text-xs"
+        style={{ fontFamily: "'DM Mono', monospace" }}
+      >
         No credit card required · Free tier includes 500 requests
       </p>
     </motion.div>
@@ -625,14 +813,24 @@ function EmptyState({ onNew }: { onNew: () => void }) {
 
 // ─── Stats Bar ────────────────────────────────────────────────────────────────
 function StatsBar({ projects }: { projects: Project[] }) {
-  const live = projects.filter(p => p.status === "live").length;
+  const live = projects.filter((p) => p.status === "live").length;
   const totalEndpoints = projects.reduce((a, p) => a + p.endpoints, 0);
 
   const stats = [
-    { icon: Layers,    label: "Total Projects",   value: projects.length,    color: "#a78bfa" },
-    { icon: Globe,     label: "Live",             value: live,               color: "#10b981" },
-    { icon: Activity,  label: "Total Endpoints",  value: totalEndpoints,     color: "#60a5fa" },
-    { icon: Clock,     label: "Avg. Build Time",  value: "8.2s",             color: "#f59e0b" },
+    {
+      icon: Layers,
+      label: "Total Projects",
+      value: projects.length,
+      color: "#a78bfa",
+    },
+    { icon: Globe, label: "Live", value: live, color: "#10b981" },
+    {
+      icon: Activity,
+      label: "Total Endpoints",
+      value: totalEndpoints,
+      color: "#60a5fa",
+    },
+    { icon: Clock, label: "Avg. Build Time", value: "8.2s", color: "#f59e0b" },
   ];
 
   return (
@@ -644,17 +842,31 @@ function StatsBar({ projects }: { projects: Project[] }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: i * 0.07 }}
           className="flex items-center gap-3 p-4 rounded-xl"
-          style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.06)" }}
+          style={{
+            background: "rgba(255,255,255,0.025)",
+            border: "1px solid rgba(255,255,255,0.06)",
+          }}
         >
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-            style={{ background: `${s.color}15`, border: `1px solid ${s.color}25` }}>
+          <div
+            className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+            style={{
+              background: `${s.color}15`,
+              border: `1px solid ${s.color}25`,
+            }}
+          >
             <s.icon size={15} style={{ color: s.color }} />
           </div>
           <div>
-            <p className="text-white font-bold text-lg leading-none" style={{ fontFamily: "'Syne', sans-serif" }}>
+            <p
+              className="text-white font-bold text-lg leading-none"
+              style={{ fontFamily: "'Syne', sans-serif" }}
+            >
               {s.value}
             </p>
-            <p className="text-zinc-600 text-xs mt-0.5" style={{ fontFamily: "'DM Sans', sans-serif" }}>
+            <p
+              className="text-zinc-600 text-xs mt-0.5"
+              style={{ fontFamily: "'DM Sans', sans-serif" }}
+            >
               {s.label}
             </p>
           </div>
@@ -678,7 +890,8 @@ function Toast({ show }: { show: boolean }) {
             background: "#111113",
             border: "1px solid rgba(139,92,246,0.4)",
             color: "#a78bfa",
-            boxShadow: "0 8px 32px rgba(0,0,0,0.6), 0 0 0 1px rgba(139,92,246,0.1)",
+            boxShadow:
+              "0 8px 32px rgba(0,0,0,0.6), 0 0 0 1px rgba(139,92,246,0.1)",
             fontFamily: "'DM Sans', sans-serif",
           }}
         >
@@ -692,54 +905,93 @@ function Toast({ show }: { show: boolean }) {
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
 export default function DashboardPage() {
-  const [activeNav, setActiveNav]   = useState("dashboard");
+  const [activeNav, setActiveNav] = useState("dashboard");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [toast, setToast]           = useState(false);
-  const [filter, setFilter]         = useState<"all" | "live" | "draft" | "building">("all");
-  
-  const navigate = useNavigate();
+  const [toast, setToast] = useState(false);
+  const [filter, setFilter] = useState<"all" | "live" | "draft" | "building">(
+    "all",
+  );
 
-  // 2. THE MAGIC: Fetch real data from your backend
-  const { data: realProjects, isLoading, isError } = useQuery({
-    queryKey: ['user-projects'],
+  const navigate = useNavigate();
+  const queryClient = useQueryClient(); // For refreshing data
+  const logout = useAuthStore((state) => state.logout); // Grab logout from Zustand
+
+
+  // NEW: Fetch User Profile
+  const { data: userProfile } = useQuery({
+    queryKey: ['user-me'],
     queryFn: async () => {
-      const res = await apiClient.get('/mock/projects');
-      
-      // We map the backend data to match the UI interface v0 created
+      const res = await apiClient.get('/auth/me');
+      return res.data.user;
+    }
+  });
+
+  // Helper to format the email into a nice name (test@apiforge.com -> "Test")
+  const rawEmail = userProfile?.email || "Developer";
+  const userName = rawEmail.split('@')[0].charAt(0).toUpperCase() + rawEmail.split('@')[0].slice(1);
+  const userInitials = userName.substring(0, 2).toUpperCase();
+
+  const {
+    data: realProjects,
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ["user-projects"],
+    queryFn: async () => {
+      const res = await apiClient.get("/mock/projects");
       return res.data.data.map((p: any) => ({
         id: p._id,
         name: p.name,
-        description: "Generated by API Forge AI", // Fallback description
+        description: "Generated by API Forge AI",
         endpoints: p.endpointCount || 0,
-        status: "live", // All our generated APIs are instantly live
+        status: "live",
         createdAt: new Date(p.createdAt).toLocaleDateString(),
-        requests: "—", // We haven't built analytics yet!
-        lang: "Express", 
-        starred: false
+        requests: "—",
+        lang: "Express",
+        starred: false,
       }));
-    }
+    },
   });
 
   const handleNew = () => {
     setToast(true);
-    // Redirect to the AI generation workspace
     setTimeout(() => {
       setToast(false);
-      navigate('/forge');
-    }, 1000); 
+      navigate("/forge");
+    }, 1000);
   };
 
+  // REAL DELETE LOGIC
   const handleDelete = async (id: string) => {
-    // Note: We haven't built the DELETE route on the backend yet, 
-    // so this is just a placeholder for now!
-    console.log("Delete clicked for:", id);
-    alert("Delete functionality coming soon!");
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this project? This cannot be undone.",
+      )
+    )
+      return;
+    try {
+      await apiClient.delete(`/mock/projects/${id}`);
+      // Tell React Query to instantly refresh the dashboard!
+      queryClient.invalidateQueries({ queryKey: ["user-projects"] });
+    } catch (err) {
+      console.error(err);
+      alert("Failed to delete project");
+    }
+  };
+
+  // LOGOUT LOGIC
+  const handleLogout = () => {
+    logout(); // Clears token from state and localStorage
+    navigate("/auth"); // Kicks back to login
   };
 
   // cmd+k shortcut
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") { e.preventDefault(); setSearchOpen(true); }
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
@@ -750,12 +1002,30 @@ export default function DashboardPage() {
     return (
       <div className="flex items-center justify-center min-h-screen bg-zinc-950">
         <div className="flex flex-col items-center gap-4">
-           {/* Fallback loader using an SVG to avoid importing new icons */}
-           <svg className="animate-spin h-8 w-8 text-violet-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          {/* Fallback loader using an SVG to avoid importing new icons */}
+          <svg
+            className="animate-spin h-8 w-8 text-violet-500"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              className="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              strokeWidth="4"
+            ></circle>
+            <path
+              className="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+            ></path>
           </svg>
-          <span className="text-zinc-400 font-mono text-sm">Loading your Forge...</span>
+          <span className="text-zinc-400 font-mono text-sm">
+            Loading your Forge...
+          </span>
         </div>
       </div>
     );
@@ -763,24 +1033,45 @@ export default function DashboardPage() {
 
   // 4. Determine which array to use (default to empty array if undefined)
   const projectsToDisplay = realProjects || [];
-  const filtered = filter === "all" ? projectsToDisplay : projectsToDisplay.filter((p: any) => p.status === filter);
+  const filtered =
+    filter === "all"
+      ? projectsToDisplay
+      : projectsToDisplay.filter((p: any) => p.status === filter);
 
   return (
     <>
       <GlobalStyles />
-      <div className="min-h-screen bg-zinc-950" style={{ fontFamily: "'DM Sans', sans-serif" }}>
+      <div
+        className="min-h-screen bg-zinc-950"
+        style={{ fontFamily: "'DM Sans', sans-serif" }}
+      >
+        <Sidebar
+          active={activeNav}
+          setActive={setActiveNav}
+          projects={projectsToDisplay}
+          onLogout={handleLogout}
+          navigate={navigate}
+        />
+        <TopBar 
+          onNew={handleNew} 
+          searchOpen={searchOpen} 
+          setSearchOpen={setSearchOpen} 
+          onLogout={handleLogout}
+          userName={userName}          // <-- PASS THIS
+          userInitials={userInitials}  // <-- PASS THIS
+        />
 
-        <Sidebar active={activeNav} setActive={setActiveNav} />
-        <TopBar onNew={handleNew} searchOpen={searchOpen} setSearchOpen={setSearchOpen} />
-        
         {/* Pass the real projects to the search modal */}
-        <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} projects={projectsToDisplay} />
+        <SearchModal
+          open={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          projects={projectsToDisplay}
+        />
         <Toast show={toast} />
 
         {/* Main */}
         <main style={{ marginLeft: 250, paddingTop: 64, minHeight: "100vh" }}>
           <div className="px-8 py-8 max-w-7xl">
-
             {/* Page header */}
             <motion.div
               initial={{ opacity: 0, y: 12 }}
@@ -790,17 +1081,29 @@ export default function DashboardPage() {
             >
               <div className="flex items-end justify-between gap-4 flex-wrap">
                 <div>
-                  <h1 className="text-white text-3xl font-black tracking-tight mb-1"
-                    style={{ fontFamily: "'Syne', sans-serif" }}>
+                  <h1
+                    className="text-white text-3xl font-black tracking-tight mb-1"
+                    style={{ fontFamily: "'Syne', sans-serif" }}
+                  >
                     Dashboard
                   </h1>
                   <p className="text-zinc-500 text-sm">
-                    Good morning. You have <span className="text-violet-400 font-semibold">{projectsToDisplay.length} live APIs</span> running.
+                    Good morning. You have{" "}
+                    <span className="text-violet-400 font-semibold">
+                      {projectsToDisplay.length} live APIs
+                    </span>{" "}
+                    running.
                   </p>
                 </div>
 
                 {/* Filter pills */}
-                <div className="flex items-center gap-1.5 p-1 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
+                <div
+                  className="flex items-center gap-1.5 p-1 rounded-xl"
+                  style={{
+                    background: "rgba(255,255,255,0.04)",
+                    border: "1px solid rgba(255,255,255,0.06)",
+                  }}
+                >
                   {(["all", "live", "draft", "building"] as const).map((f) => (
                     <button
                       key={f}
@@ -809,7 +1112,10 @@ export default function DashboardPage() {
                       style={{
                         fontFamily: "'DM Mono', monospace",
                         color: filter === f ? "#fff" : "#52525b",
-                        background: filter === f ? "rgba(124,58,237,0.35)" : "transparent",
+                        background:
+                          filter === f
+                            ? "rgba(124,58,237,0.35)"
+                            : "transparent",
                       }}
                     >
                       {f}
@@ -825,18 +1131,30 @@ export default function DashboardPage() {
             {/* Grid or empty */}
             <AnimatePresence mode="wait">
               {filtered.length === 0 ? (
-                <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <motion.div
+                  key="empty"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                >
                   <EmptyState onNew={handleNew} />
                 </motion.div>
               ) : (
                 <motion.div
                   key="grid"
                   className="grid gap-4"
-                  style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}
+                  style={{
+                    gridTemplateColumns:
+                      "repeat(auto-fill, minmax(320px, 1fr))",
+                  }}
                 >
                   <AnimatePresence>
                     {filtered.map((p: any) => (
-                      <ProjectCard key={p.id} project={p} onDelete={handleDelete} />
+                      <ProjectCard
+                        key={p.id}
+                        project={p}
+                        onDelete={handleDelete}
+                      />
                     ))}
                   </AnimatePresence>
                 </motion.div>
