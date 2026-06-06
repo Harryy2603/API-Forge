@@ -4,6 +4,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { connectDB } from './config/db';
+import './config/redis';
+import { standardLimiter } from './shared/middlewares/rateLimiter';
 
 import aiRoutes from './modules/ai/ai.routes';
 import mockRoutes from './modules/mock/mock.routes';
@@ -23,6 +25,8 @@ app.use(helmet()); // Security headers
 app.use(cors()); // Enable CORS
 app.use(express.json()); // Parse JSON payloads
 app.use(morgan('dev')); // HTTP request logging
+
+app.use('/api', standardLimiter);
 
 // Health Check Route (Temporary, until Gateway is built)
 app.get('/health', (req: Request, res: Response) => {
