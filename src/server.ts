@@ -22,7 +22,10 @@ connectDB();
 
 // Global Middlewares
 app.use(helmet()); // Security headers
-app.use(cors()); // Enable CORS
+app.use(cors({
+  origin: 'https://api-forge-ui.onrender.com',
+  credentials: true,
+}));
 app.use(express.json()); // Parse JSON payloads
 app.use(morgan('dev')); // HTTP request logging
 
